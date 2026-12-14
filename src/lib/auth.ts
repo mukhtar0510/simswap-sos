@@ -60,7 +60,11 @@ export function safeNext(next: string | undefined | null): string {
   if (!next || !next.startsWith("/") || next.startsWith("//") || next.includes("\\")) return "/dashboard";
   try {
     const u = new URL(next, "http://local.invalid");
-    return u.origin === "http://local.invalid" ? u.pathname + u.search + u.hash : "/dashboard";
+    if (u.origin !== "http://local.invalid") return "/dashboard";
+    const out = u.pathname + u.search + u.hash;
+    // Check the normalized result too: "/.//evil.com" normalizes to "//evil.com".
+    if (!out.startsWith("/") || out.startsWith("//") || out.startsWith("/\\") || /[\u0000-\u001f\s]/.test(out)) return "/dashboard";
+    return out;
   } catch {
     return "/dashboard";
   }
