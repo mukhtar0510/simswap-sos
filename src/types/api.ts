@@ -79,10 +79,21 @@ export interface UpdateIncidentRequest {
 }
 export type UpdateIncidentResponse = ApiOk<Incident>;
 
+// DELETE /api/incidents/:id  (deletes the incident, its children and its evidence files)
+export type DeleteIncidentResponse = ApiOk<{ id: string }>;
+
+// DELETE /api/account/data  (deletes all of the signed-in user's incidents and files)
+export type DeleteAccountDataResponse = ApiOk<{ deleted_incidents: number }>;
+
 // POST /api/incidents/:id/evidence  (multipart/form-data: file?, description, event_at?)
+// Text that looks like a password, PIN, OTP, BVN or card number is rejected with validation_error.
 export type UploadEvidenceResponse = ApiOk<Evidence>;
 // DELETE /api/incidents/:id/evidence/:evidenceId
 export type DeleteEvidenceResponse = ApiOk<{ id: string }>;
+// GET /api/incidents/:id/evidence/:evidenceId/url  (short-lived signed URL, after ownership check)
+export type EvidenceUrlResponse = ApiOk<{ url: string; expires_in: number }>;
+// DELETE /api/incidents/:id/dependencies/:depId
+export type DeleteDependencyResponse = ApiOk<{ id: string }>;
 
 // POST /api/incidents/:id/events
 export interface CreateEventRequest {
