@@ -85,3 +85,24 @@ Error
 ## Gaps vs `src/types/api.ts` (responses with no declared type)
 - evidence signed URL: `{ url: string; expires_in: number }`
 - DELETE incident/dependency: `{ id: string }`; DELETE account data: `{ deleted_incidents: number }`
+
+## Office portal API (`/api/office/*`)
+
+A separate staff portal with its own types (`src/types/office.ts`), validation (`src/lib/validation/office.ts`), tables and UI. Every route calls `requireOfficeStaff()`: 503 when the backend is not configured, 401 when not signed in, 403 when the auth user has no active `office_staff` row or the office is inactive. Data is always scoped to the caller's office; cases in another office return 404. Customer accounts without a staff row get 403 and cannot read `public.incidents` through these routes. Same Origin rule as above.
+
+| Method & path | Body | Success | Notes |
+|---|---|---|---|
+| GET `/api/office/me` | - | OfficeMe | signed-in staff member + their office |
+| GET `/api/office/staff` | - | OfficeStaffMember[] | active staff in the caller's office (assignment directory) |
+| GET `/api/office/cases` | - | OfficeCase[] | office cases, newest `updated_at` first, max 500, with message/note counts |
+| POST `/api/office/cases` | CreateOfficeCaseRequest | 201 OfficeCaseDetail | starts `new`, created_by = caller; rate limit 30/10 min |
+| GET `/api/office/cases/:id` | - | OfficeCaseDetail | includes messages, notes and audit events |
+| PATCH `/api/office/cases/:id` | `{ status?, priority? }` | OfficeCaseDetail | status moves checked by `canTransitionCaseStatus` (409 on illegal move). `resolved` is only set by a conclusive verification. Closing or reopening a resolved/closed case needs `supervisor` or `office_admin` (403). Rate limit 120/10 min |
+| POST `/api/office/cases/:id/assign` | `{ assignee_id: uuid \| null }` | OfficeCaseDetail | agents can claim an unassigned case or release/adjust their own; they cannot touch a case assigned to someone else. Supervisors and office admins can assign any active staff member in the office. Assigning a `new` case moves it to `open`. Same 120/10 min limit |
+| POST `/api/office/cases/:id/messages` | CreateOfficeMessageRequest | OfficeCaseDetail | logs a message sent/received through an official channel. **Does not send email or SMS.** Outbound with `await_reply: true` moves `new`/`open` -> `waiting_customer`; inbound moves `waiting_customer` -> `open`. Rate limit 60/10 min |
+| POST `/api/office/cases/:id/notes` | `{ body }` | OfficeCaseDetail | internal note; note text is not copied into audit summaries. Same 120/10 min limit |
+| POST `/api/office/cases/:id/verification` | RecordOfficeVerificationRequest | OfficeCaseDetail | conclusive decisions require `checked_nin` and `checked_biometrics` (400 otherwise), set status `resolved` and update `customer_confirmation_state`. Conclusive decisions on a closed case return 409; changing a recorded conclusive decision needs `supervisor`/`office_admin` (403). `unable_to_verify` records checks/note without resolving, reopens a resolved case, and resets confirmation to `unconfirmed`. Same 120/10 min limit |
+
+All office success bodies are `{ data: T }`; all errors use the standard shape. Free-text office fields use the same credential guard as the customer app (`SENSITIVE_BLOCK_MESSAGE`). Audit events are written server-side with the service role to the append-only `office_case_events` table. Rate limits: `officeCaseCreate` 30/10 min, `officeWrite` 120/10 min, `officeMessage` 60/10 min (per user).
+
+Demo fallback: when Supabase env vars are missing (or `NEXT_PUBLIC_DEMO_MODE=true`), `src/lib/office/client.ts` uses the browser-only demo backend in `src/lib/office/demo.ts`. It mirrors these rules and stores fictional cases per office in `localStorage` (`sos.office.demo.v2`). Demo sessions are in `localStorage` (`sos.office.session.v2`) with any valid email and a password of at least 6 characters; emails containing `supervisor` or `admin` preview those roles.

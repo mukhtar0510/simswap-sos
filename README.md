@@ -15,12 +15,16 @@ npm run dev
 ```
 With no Supabase variables the app runs in **demo mode**: fictional data stored in your browser, no backend needed. Fill in `.env.local` to use real accounts and data.
 
+The separate **telecom office staff portal** is at `/office/login` (desk at `/office/dashboard`); staff access needs an `office_staff` row — see `HANDOFF.md` section 2a. In demo mode, any valid staff email and a 6+ character password signs in to fictional office cases.
+
 Checks: `npm run lint`, `npx tsc --noEmit`, `npm run build`, `node --experimental-strip-types scripts/selfcheck.mjs`.
 
 ## Layout
 ```
-src/app/            pages; src/app/api/** route handlers
-src/components/     UI components (ui/ primitives, workspace/ case tabs)
+src/app/            pages; src/app/api/** route handlers (customer + /api/office/**)
+src/app/office/     separate staff portal routes and office.css
+src/components/     UI components (ui/ primitives, workspace/ case tabs, office/ staff portal)
+src/lib/office/     office rules, catalog, demo backend and API client
 src/lib/api/        typed API client + demo-mode mock backend
 src/lib/ai/         Gemini adapter, mock, prompts, Zod output schemas
 src/lib/server/     auth, ownership, rate limit, audit, responses

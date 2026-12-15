@@ -1,7 +1,7 @@
-# SIM Office Staff Portal — Research and Prototype Notes
+# SIM Office Staff Portal — Research and Build Notes
 
 ## Goal
-Give SIM office staff (MTN, Airtel, Glo, 9mobile) a separate sign-in and case queue. Staff see reports for their own network, verify identity through the official steps, and record whether a SIM replacement was found. The customer still submits their own complaint through official channels.
+Give SIM office staff (MTN, Airtel, Glo, 9mobile) a separate sign-in, case queue and case workspace. Staff see reports for their own office, verify identity through the official steps, and record whether a SIM replacement was found. The customer still submits their own complaint through official channels.
 
 ## What the research says
 
@@ -44,33 +44,53 @@ A SIM swap check agent use case shows a checklist per request and a fraud desk v
 Source: Katonic — SIM swap check agent for telcos
 https://www.katonic.ai/use-cases/telecom-sim-swap-check-agent
 
-## Features built in this prototype
-- Separate office login: choose a network (with its logo), choose a branch, then enter a staff email and password. Add "supervisor" to the email to preview the supervisor role.
-- Demo session saved in the browser only. No real staff accounts exist yet.
-- Office dashboard scoped to the signed-in network.
-- Demo case queue with 12 fictional cases (3 per network).
-- Search by case ID, customer name, phone or report; filter by status.
-- Case detail: customer report, evidence summary, reported type, current confirmation label.
-- Verification checklist: NIN check, biometric check, form review, proxy authorisation. NIN and biometric checks are required before a decision.
-- Record a decision: "replacement confirmed (not requested)" or "no replacement found". This updates the prototype case and its confirmation label.
-- Request more information from the customer.
-- Office notes and a timestamped action history.
-- Office guide tab with the research sources, safety rules, and a demo reset button.
+## What is built now
 
-## Features to build next (in priority order)
-1. **Real staff accounts and roles**: agents, supervisors, office admins. Use server-side auth with per-office access rules. Never trust a browser-only session.
-2. **Connect to real customer cases**: add an `offices` table, a `staff` profile with role and office, and a secure server route that returns only cases for that office. Add a clear consent choice for customers to share their record with the named provider.
-3. **Sync confirmation back to the customer**: when staff record a decision, update the customer's incident confirmation state and add a provenance label (official source) with a timestamp and staff role.
-4. **Supervisor approval**: urgent or high-risk replacements need a second check before the case closes.
-5. **Fraud flags**: show recent SIM change, recent account change, multiple requests for the same number, or missing verification steps.
-6. **Timers and escalation**: track how long a case waits for the office or the customer. Avoid promising specific response times until the provider confirms them.
-7. **Customer updates**: in-app notice to the customer when the office records a decision or asks for information. Use only official channels for messages.
-8. **Evidence viewer and export**: open evidence safely with short-lived links and export a case summary as a text or PDF file.
-9. **Shift handover**: assign cases to staff on duty, add bulk actions, and show office workload.
-10. **Audit and privacy**: full audit log, data retention rules, and no raw NIN, biometrics, passwords, PINs, OTPs or card numbers in notes.
+### Separate portal
+- Own route tree: `/office/login`, `/office/dashboard`, `/office` (redirect).
+- Own design: `src/app/office/office.css` scoped under `.office-portal` (navy rail, white panels, blue accent, fixed light theme). No customer design tokens or consumer components.
+- Own auth: Supabase Auth + an active `office_staff` row. Customer accounts get 403 from `/api/office/*`.
+- Own API: `/api/office/*` with office-scoped queries. Staff cannot read `public.incidents` through this portal.
+- Own tables: `telecom_offices`, `office_staff`, `office_cases`, `office_case_messages`, `office_case_notes`, `office_case_events` (migration `20261216000000_office_portal.sql`).
+- Demo fallback: no Supabase keys needed. When Supabase is not configured (or `NEXT_PUBLIC_DEMO_MODE=true`), `src/lib/office/client.ts` uses the browser-only backend in `src/lib/office/demo.ts`, which mirrors the server rules and stores fictional cases in `localStorage`.
+
+### Features
+- Office login: choose network (logo), branch, staff email and password. Demo sign-in accepts any valid email with a 6+ character password; emails containing `supervisor` or `admin` preview those roles (`office-demo-2026` is prefilled).
+- Case queue: office-scoped, search by case ref / customer / phone / report, status chips, assignee filter, stats.
+- New case form: customer details, report type, priority, summary and evidence summary; starts as `new`.
+- Case workspace: customer summary, status actions, priority, assignment, customer communication log, internal notes, provider verification checklist, audit trail.
+- Assignment rules: agents can claim unassigned cases or release/adjust their own; supervisors and office admins can assign any active staff member in the office. Assigning a `new` case opens it.
+- Status rules: `new` → `open` / `waiting_customer`; `open` ↔ `waiting_customer`; `open`/`waiting_customer` → `closed`; `resolved` → `open` / `closed`; `closed` → `open`. Resolving only happens through a conclusive verification decision. Closing or reopening a resolved/closed case needs a supervisor or office admin.
+- Customer communication: logged messages (direction, channel, subject, body, optional "waiting on customer reply"). Templates are starting points. **The portal does not send email or SMS.** Outbound message marked as awaiting reply moves `new`/`open` → `waiting_customer`; an inbound message moves `waiting_customer` → `open`.
+- Verification checklist: NIN check, biometric check, form review, proxy authorisation (checkboxes only). Conclusive decisions (`replacement_confirmed_unauthorized` / `no_replacement_found`) require NIN + biometric checks, resolve the case and update `customer_confirmation_state` (`provider_confirmed` / `provider_denied`). `unable_to_verify` records checks without resolving and resets confirmation.
+- Audit trail: append-only `office_case_events`; every create, status change, priority change, assignment, message, note and verification writes an event server-side.
+- Credential guard: free-text fields reject passwords, PINs, OTPs, BVN and card numbers (same guard as the customer app). Raw NIN/biometrics are never collected.
+
+## Backend setup
+
+1. Apply the migration `supabase/migrations/20261216000000_office_portal.sql` after the customer migrations (`npx supabase db push`, or paste into SQL Editor). It creates the office tables, triggers, RLS, grants and the 12 seeded offices.
+2. Create staff users in **Authentication → Users** (email + password). Copy each user's UUID.
+3. Insert a matching row into `public.office_staff`, for example:
+
+```sql
+insert into public.office_staff (user_id, office_id, full_name, email, role)
+values ('<auth-user-uuid>', 'mtn-ikeja', 'Ada Obi', 'ada.obi@mtn.example', 'agent');
+```
+
+Roles: `agent`, `supervisor`, `office_admin`. Office IDs come from the seed / `src/lib/office/catalog.ts` (e.g. `mtn-ikeja`, `airtel-opevi`, `glo-adeola`, `9mobile-lekki`). Set `active = false` to revoke access without deleting the auth user. The migration has not been tested on a live Supabase project yet.
+
+4. No new environment variables are needed beyond the existing Supabase variables. In production, do not enable demo mode for the real deployment; if you deploy a pitch demo without Supabase keys, set `ALLOW_DEMO_IN_PRODUCTION=true` and `NEXT_PUBLIC_DEMO_MODE=true` on a separate project.
+
+## Not built yet / limits
+- No live customer incident sharing or sync back to the customer app yet; office cases are separate records.
+- No realtime updates, file/evidence viewer, export, or shift handover.
+- No second-person approval beyond the supervisor/office-admin role gates.
+- The portal does not send messages; staff log messages sent through official channels.
+- Supabase migration and staff auth have not been tested against a live database.
 
 ## Security and privacy notes
-- This prototype uses fictional demo cases only. It does not read real customer incidents.
-- The session is stored in `localStorage` and is not real authentication. Production must use server-side auth and role checks.
-- Verification steps are checkboxes only. The portal never asks for or stores raw NIN, biometrics or one-time codes.
+- This portal uses fictional demo cases only; it does not read real customer incidents.
+- Real mode uses Supabase Auth on the server and an active `office_staff` row; all writes use the service role after `requireOfficeStaff()` checks the role and office.
+- RLS on office tables is SELECT-only for authenticated users, scoped to their own office. Customer RLS on `public.incidents` stays owner-only, so staff tokens do not expose customer incidents.
+- Verification steps are checkboxes only. The portal never asks for or stores raw NIN, biometrics, passwords, PINs, OTPs, BVN or card numbers.
 - Logos in `/public/offices` come from the community repository `josephajibodu/utility-providers-assets` (MIT-licensed collection; trademarks belong to their owners). They are used for identification only.

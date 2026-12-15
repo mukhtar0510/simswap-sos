@@ -56,7 +56,8 @@ Or paste each file into **SQL Editor** and run it:
 1. `supabase/migrations/20260101000000_init.sql` creates tables, RLS, the private `evidence` bucket and the profile trigger.
 2. `supabase/migrations/20260101000001_grant_data_api_access.sql` (yours) grants the API roles table access, which new Supabase projects no longer do by default.
 3. `supabase/migrations/20261215000000_harden.sql` removes direct write access for signed-in users, so every write goes through the API with the service role. It narrows your grants back to read-only for signed-in users and grants the service role explicitly (new projects don't grant it by default either; without this every write fails). It adds ownership triggers, the database rate limiter (`rate_limits` and `hit_rate_limit`), and the 4 MB bucket limit.
-4. `supabase/seed.sql` adds **placeholder** knowledge sources (see section 7).
+4. `supabase/migrations/20261216000000_office_portal.sql` adds the separate telecom office portal tables, triggers, RLS, grants and 12 seeded offices (see section 2a).
+5. `supabase/seed.sql` adds **placeholder** knowledge sources (see section 7).
 
 If the harden migration fails on the `storage.objects` policy drops or on `revoke execute`, run that part in the SQL Editor, which runs as the `postgres` role.
 
@@ -65,6 +66,22 @@ Then check:
 - **Advisors → Security Advisor**: no errors. Fix or explain any warnings in a PR.
 
 **Done when:** all tables exist, RLS is on everywhere, and the Security Advisor is clean.
+
+## 2a. Office portal staff accounts
+
+The staff portal at `/office/login` needs an auth user plus an `office_staff` row. Customer accounts get 403 from `/api/office/*`; do not give customers a staff row.
+
+1. In **Authentication → Users**, create a staff user (email + password) or invite them. Copy the user UUID.
+2. In **SQL Editor**, insert the staff row with an office id from `public.telecom_offices` (e.g. `mtn-ikeja`, `airtel-opevi`, `glo-adeola`, `9mobile-lekki`):
+
+```sql
+insert into public.office_staff (user_id, office_id, full_name, email, role)
+values ('<auth-user-uuid>', 'mtn-ikeja', 'Ada Obi', 'ada.obi@mtn.example', 'agent');
+```
+
+Roles: `agent`, `supervisor`, `office_admin`. Agents can claim unassigned cases and manage their own; supervisors/office admins can assign any staff in their office, close/reopen cases and change a recorded conclusive verification. Set `active = false` to revoke access.
+
+In local demo mode (no Supabase keys), the portal uses browser-only fictional data. Sign in at `/office/login` with any valid email and a 6+ character password (prefilled); put `supervisor` or `admin` in the email to preview those roles. **Done when:** a real staff user signs in at `/office/login`, sees only their office's cases, and a customer account gets 403 from `/api/office/me`.
 
 ## 3. Auth
 
@@ -165,6 +182,7 @@ Demo mode runs the whole UI on fictional data kept in the browser, with no login
 7. Hit "Run analysis" repeatedly and expect a "try again in N seconds" message.
 8. Delete account: the user disappears from Authentication → Users, the files are gone from storage, and a minimal `account_deleted` audit row remains.
 9. In production, the `sb-*` cookies are `Secure` and `SameSite=Lax`.
+10. Office portal: sign in as a customer account and open `/office/dashboard` and `/api/office/me`; both must fail (403 on the API). As a staff user of office A, try to read or update an office B case by id; expect 404. Directly through Supabase with a staff token, try to insert/update any office table; all writes must fail. With an office staff token, try to select `public.incidents`; it must return no rows.
 
 ## 10. Decisions you two need to make
 
@@ -190,7 +208,8 @@ Demo mode runs the whole UI on fictional data kept in the browser, with no login
 ## Reference
 
 - `docs/API_CONTRACT.md`: every route, sample JSON, errors, limits
-- `docs/DATABASE_SCHEMA.md`: tables, grants, RLS, triggers
+- `docs/DATABASE_SCHEMA.md`: tables, grants, RLS, triggers (customer and office portal)
+- `docs/OFFICE_PORTAL_RESEARCH.md`: office portal research, features and staff provisioning
 - `docs/SECURITY_AND_PRIVACY.md`: controls, retention, what's still open
 - `docs/AI_BEHAVIOUR.md`: prompts, schemas, fallbacks
 - `docs/DESIGN.md`: colours, tokens and UI rules

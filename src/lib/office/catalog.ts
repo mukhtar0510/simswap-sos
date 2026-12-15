@@ -1,10 +1,11 @@
-/**
- * SIM office catalogue for the staff portal prototype.
- * Logos in /public/offices belong to their owners and are used here for identification only.
- * Demo branches and staff accounts are fictional.
- */
+import type { OfficeInfo, OfficeProviderId } from "@/types/office";
 
-export type ProviderId = "mtn" | "airtel" | "glo" | "9mobile";
+/**
+ * Network office catalogue used by the office portal login page.
+ * Logos in /public/offices belong to their owners and are used here for identification only.
+ * Branch ids match the seeded rows in public.telecom_offices (migration 20261216000000).
+ */
+export type ProviderId = OfficeProviderId;
 
 export interface OfficeBranch {
   id: string;
@@ -79,3 +80,34 @@ export function getProvider(id: string | null | undefined): OfficeProvider | nul
 export function getBranch(provider: OfficeProvider, branchId: string | null | undefined): OfficeBranch | null {
   return provider.branches.find((b) => b.id === branchId) ?? null;
 }
+
+export function findOfficeById(
+  officeId: string | null | undefined,
+): { provider: OfficeProvider; branch: OfficeBranch } | null {
+  if (!officeId) return null;
+  for (const provider of OFFICE_PROVIDERS) {
+    const branch = provider.branches.find((b) => b.id === officeId);
+    if (branch) return { provider, branch };
+  }
+  return null;
+}
+
+/** Builds the office info shown in the portal for a chosen provider branch. */
+export function officeInfoFor(providerId: ProviderId, branchId: string): OfficeInfo | null {
+  const provider = getProvider(providerId);
+  if (!provider) return null;
+  const branch = getBranch(provider, branchId) ?? provider.branches[0];
+  if (!branch) return null;
+  return {
+    id: branch.id,
+    provider_id: provider.id,
+    provider_name: provider.name,
+    branch_name: branch.name,
+    city: branch.city,
+    logo_path: provider.logo,
+  };
+}
+
+export const ALL_OFFICE_BRANCHES = OFFICE_PROVIDERS.flatMap((p) =>
+  p.branches.map((b) => ({ provider: p, branch: b })),
+);

@@ -24,6 +24,10 @@ export const LIMITS = {
   accountDelete: { limit: 3, windowMs: 60 * 60_000 },
   /** Per-user cap on AI-backed requests (analyze + recovery plan + complaint drafts) per day. */
   aiDaily: { limit: 50, windowMs: 24 * 60 * 60_000 },
+  /** Office portal limits (keyed by the staff member's auth user id). */
+  officeWrite: { limit: 120, windowMs: 10 * 60_000 },
+  officeMessage: { limit: 60, windowMs: 10 * 60_000 },
+  officeCaseCreate: { limit: 30, windowMs: 10 * 60_000 },
 } satisfies Record<string, RateLimitOptions>;
 
 const memory = new Map<string, { windowStart: number; count: number }>();

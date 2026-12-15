@@ -2,17 +2,33 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { getOfficeSession } from "@/lib/office/session";
+import { getOfficeMe } from "@/lib/office/client";
 
-/** Sends staff to the portal if signed in, or to the office login page. */
+/** Sends signed-in staff to the case desk, everyone else to the staff sign-in page. */
 export default function OfficeIndexPage() {
   const router = useRouter();
   useEffect(() => {
-    router.replace(getOfficeSession() ? "/office/dashboard" : "/office/login");
+    let active = true;
+    getOfficeMe()
+      .then((me) => {
+        if (active) router.replace(me ? "/office/dashboard" : "/office/login");
+      })
+      .catch(() => {
+        if (active) router.replace("/office/login");
+      });
+    return () => {
+      active = false;
+    };
   }, [router]);
+
   return (
-    <div className="flex min-h-screen items-center justify-center px-4" role="status">
-      <p className="glass-strong rounded-card px-4 py-3 text-sm text-text-muted">Opening office portal…</p>
+    <div className="of-loading" role="status">
+      <div className="of-loading-box">
+        <span className="of-spin" aria-hidden>
+          ◌
+        </span>
+        Opening SIM Office Desk…
+      </div>
     </div>
   );
 }

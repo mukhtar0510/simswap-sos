@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { OfficeLogin } from "@/components/office/OfficeLogin";
 
 export const metadata: Metadata = {
-  title: "SIM office staff sign in",
-  description: "Prototype sign-in for SIM office staff: choose a network office and open its case queue.",
+  title: "Staff sign in",
+  description: "Sign in to the SIM Office Desk case portal for your network office.",
 };
 
 export default function OfficeLoginPage() {

@@ -1,39 +1,61 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, Building2, IdCard, ShieldCheck, UserRound } from "lucide-react";
-import { Brand } from "@/components/Brand";
-import { ThemeToggle } from "@/components/ThemeToggle";
-import { Button, buttonClasses } from "@/components/ui/button";
-import { Field, Input, Select } from "@/components/ui/input";
-import { PasswordInput } from "@/components/auth/PasswordInput";
-import { OFFICE_PROVIDERS, type OfficeProvider, type ProviderId } from "@/lib/office/catalog";
 import {
-  DEMO_PASSWORD,
-  createOfficeSession,
-  demoStaffEmail,
-  getOfficeSession,
-  setOfficeSession,
-} from "@/lib/office/session";
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  Info,
+  Loader2,
+  LockKeyhole,
+  Mail,
+  ShieldCheck,
+} from "lucide-react";
+import { OFFICE_PROVIDERS, type OfficeProvider, type ProviderId } from "@/lib/office/catalog";
+import { getOfficeMe, signInOffice } from "@/lib/office/client";
+import { OfficeApiError } from "@/lib/office/errors";
+import { OFFICE_DEMO_PASSWORD, demoAgentEmail } from "@/lib/office/session";
+import { isDemoMode } from "@/lib/supabase/config";
 
-const STEPS = ["Office", "Sign in"] as const;
+const STEPS = ["Office", "Staff sign in"] as const;
+
+const ASIDE_POINTS = [
+  "Office-scoped case queue with search and filters",
+  "Assignment for agents, supervisors and office admins",
+  "Customer communication log and internal notes",
+  "Provider verification checks and a full audit trail",
+];
 
 export function OfficeLogin() {
   const router = useRouter();
+  const demo = isDemoMode();
   const [step, setStep] = useState<0 | 1>(0);
   const [providerId, setProviderId] = useState<ProviderId | null>(null);
   const [branchId, setBranchId] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  // If this browser already has an office session, go straight to the portal.
+  // Already signed in? Go straight to the case desk.
   useEffect(() => {
-    if (getOfficeSession()) router.replace("/office/dashboard");
+    let active = true;
+    getOfficeMe()
+      .then((me) => {
+        if (active && me) router.replace("/office/dashboard");
+      })
+      .catch(() => {
+        /* not signed in: stay on the login page */
+      });
+    return () => {
+      active = false;
+    };
   }, [router]);
 
   const provider: OfficeProvider | null = OFFICE_PROVIDERS.find((p) => p.id === providerId) ?? null;
@@ -41,8 +63,9 @@ export function OfficeLogin() {
   function choose(p: OfficeProvider) {
     setProviderId(p.id);
     setBranchId(p.branches[0]?.id ?? "");
-    setEmail(demoStaffEmail(p.id));
-    setPassword(DEMO_PASSWORD);
+    setEmail(demo ? demoAgentEmail(p.id) : "");
+    setPassword(demo ? OFFICE_DEMO_PASSWORD : "");
+    setShowPassword(false);
     setError(null);
     setStep(1);
   }
@@ -52,223 +75,317 @@ export function OfficeLogin() {
     setError(null);
   }
 
-  function submit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (!provider || busy) return;
     setError(null);
-    if (!provider) return setStep(0);
-    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setError("Enter a valid staff email address.");
-    if (password.length < 6) return setError("Password must be at least 6 characters.");
     setBusy(true);
-    const session = createOfficeSession(provider, branchId, email);
-    if (!session) {
+    try {
+      await signInOffice(provider.id, branchId, email, password);
+      router.replace("/office/dashboard");
+    } catch (err) {
+      setError(err instanceof OfficeApiError ? err.message : "Could not sign in. Check your connection and try again.");
       setBusy(false);
-      return setError("Could not open a session for that office. Choose a branch and try again.");
     }
-    setOfficeSession(session);
-    router.replace("/office/dashboard");
   }
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="sticky top-0 z-30 px-4 pt-3 sm:px-6">
-        <div className="glass-strong mx-auto flex w-full max-w-5xl items-center justify-between gap-3 rounded-sheet border-border px-4 py-2 shadow-menu">
-          <Brand href="/" />
-          <div className="flex items-center gap-2">
-            <Link href="/login" className={buttonClasses("ghost", "hidden sm:inline-flex")}>
-              Customer sign in
-            </Link>
-            <ThemeToggle />
+    <div className="of-login">
+      <aside className="of-login-aside">
+        <div>
+          <Link href="/office/login" className="of-mark">
+            <span className="of-mark-icon" aria-hidden>
+              OD
+            </span>
+            <span>
+              SIM Office Desk
+              <span className="of-mark-sub">Telecom staff portal</span>
+            </span>
+          </Link>
+          <h1 className="of-login-title">Case work for SIM service offices.</h1>
+          <p className="of-login-copy">
+            A separate workspace for telecom office staff. Track customer cases, assign work, log official
+            communication, record verification checks and keep a full audit trail.
+          </p>
+          <div className="of-login-aside-extra">
+            <ul className="of-login-points">
+              {ASIDE_POINTS.map((t) => (
+                <li key={t}>
+                  <CheckCircle2 aria-hidden size={15} strokeWidth={2} />
+                  {t}
+                </li>
+              ))}
+            </ul>
+            <div className="of-login-networks" aria-label="Supported networks">
+              {OFFICE_PROVIDERS.map((p) => (
+                <span key={p.id} className="of-logo-tile" title={p.name}>
+                  <Image
+                    src={p.logo}
+                    alt={`${p.name} logo`}
+                    width={56}
+                    height={28}
+                    unoptimized
+                    style={{ maxHeight: 24 }}
+                  />
+                </span>
+              ))}
+            </div>
           </div>
         </div>
-      </header>
+        <p className="of-login-aside-foot">
+          Separate from the customer incident workspace. This portal does not send email or SMS, and it never asks for
+          passwords, PINs, OTPs, BVN or raw identity documents.
+        </p>
+      </aside>
 
-      <main id="main" className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center px-4 py-10 sm:px-6">
-        <div className="glass-strong relative animate-rise overflow-hidden rounded-sheet p-6 shadow-float sm:p-8">
-          <div
-            aria-hidden
-            className="pointer-events-none absolute -right-24 -top-24 size-64 rounded-full bg-accent/10 blur-3xl"
-          />
-
-          <div className="relative">
-            <p className="font-mono text-xs uppercase tracking-[0.14em] text-accent-strong">SIM office portal</p>
-            <h1 className="mt-2 text-xl font-semibold tracking-tight text-text sm:text-2xl">
-              {step === 0 ? "Sign in for SIM office staff" : "Staff sign in"}
-            </h1>
-            <p className="mt-2 max-w-prose text-sm leading-6 text-text-muted">
+      <main className="of-login-main" id="main">
+        <div className="of-login-card">
+          <div className="of-login-panel">
+            <p className="of-kicker">Staff access</p>
+            <h2 style={{ margin: "6px 0 0", fontSize: 22, fontWeight: 600, letterSpacing: "-0.02em" }}>
+              {step === 0 ? "Choose your network office" : "Sign in to your office desk"}
+            </h2>
+            <p className="of-muted" style={{ margin: "6px 0 0", fontSize: 14, lineHeight: 1.55 }}>
               {step === 0
-                ? "Choose your network and office branch. Each office sees only the cases for its own network."
-                : "Enter your staff details to open the office case queue."}
+                ? "Pick the network office you work for. Each office sees only its own cases."
+                : "Use the staff account created for your office. Customer accounts cannot sign in here."}
             </p>
 
-            <ol className="mt-5 flex items-center gap-2 text-xs" aria-label="Sign in steps">
+            <ol className="of-steps" aria-label="Sign in steps">
               {STEPS.map((label, i) => (
-                <li key={label} className="flex items-center gap-2">
-                  <span
-                    className={
-                      i === step
-                        ? "flex size-6 items-center justify-center rounded-full bg-accent-soft font-mono font-medium text-accent-strong shadow-[0_0_0_1px_var(--accent)]"
-                        : i < step
-                          ? "flex size-6 items-center justify-center rounded-full bg-accent-soft font-mono font-medium text-accent-strong"
-                          : "flex size-6 items-center justify-center rounded-full bg-surface-2 font-mono text-text-subtle"
-                    }
-                  >
-                    {i + 1}
-                  </span>
-                  <span className={i === step ? "font-medium text-text" : "text-text-muted"}>{label}</span>
-                  {i < STEPS.length - 1 && <span aria-hidden className="mx-1 h-px w-6 bg-border-strong" />}
+                <li
+                  key={label}
+                  className={i === step ? "of-step-active" : i < step ? "of-step-done" : "of-step-todo"}
+                  style={{ display: "inline-flex", alignItems: "center", gap: 8 }}
+                >
+                  <span className="of-step-num">{i + 1}</span>
+                  <span>{label}</span>
+                  {i < STEPS.length - 1 && (
+                    <span aria-hidden style={{ margin: "0 4px", color: "var(--of-border-strong)" }}>
+                      /
+                    </span>
+                  )}
                 </li>
               ))}
             </ol>
 
             {step === 0 ? (
-              <div className="mt-6">
-                <p className="mb-3 flex items-center gap-2 text-sm font-medium text-text">
-                  <Building2 aria-hidden className="size-4 text-accent-strong" strokeWidth={1.75} />
-                  Choose your network office
-                </p>
-                <div className="grid gap-3 sm:grid-cols-2">
+              <div style={{ marginTop: 20 }}>
+                <div className="of-net-grid" role="list" aria-label="Network offices">
                   {OFFICE_PROVIDERS.map((p) => (
                     <button
                       key={p.id}
                       type="button"
+                      role="listitem"
+                      className="of-net-card"
                       onClick={() => choose(p)}
-                      className="surface-card lift group flex items-center gap-4 rounded-card p-4 text-left hover:border-accent-border"
                     >
                       <span
-                        className="flex h-16 w-24 shrink-0 items-center justify-center rounded-card bg-white p-2 shadow-[0_1px_2px_rgb(14_22_38/0.1)]"
+                        className="of-logo-tile of-logo-md"
                         style={{ borderBottom: `3px solid ${p.brandColor}` }}
                       >
                         <Image
                           src={p.logo}
                           alt={`${p.name} logo`}
-                          width={120}
-                          height={48}
+                          width={92}
+                          height={44}
                           unoptimized
-                          className="max-h-11 w-auto max-w-full object-contain"
+                          style={{ maxHeight: 42 }}
                         />
                       </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-sm font-semibold text-text">{p.name}</span>
-                        <span className="mt-0.5 block text-xs text-text-muted">
+                      <span style={{ minWidth: 0, flex: 1 }}>
+                        <span className="of-net-card-name">{p.name}</span>
+                        <span className="of-net-card-meta">
                           {p.branches.length} offices · {p.branches[0]?.city} and more
                         </span>
                       </span>
-                      <ArrowRight
-                        aria-hidden
-                        className="size-4 shrink-0 text-text-subtle transition-transform group-hover:translate-x-0.5 group-hover:text-accent-strong"
-                        strokeWidth={1.75}
-                      />
+                      <ArrowRight aria-hidden size={16} strokeWidth={1.75} style={{ color: "var(--of-subtle)" }} />
                     </button>
                   ))}
                 </div>
+                {demo && (
+                  <div className="of-alert of-alert-warning" style={{ marginTop: 16 }}>
+                    <Info aria-hidden size={16} strokeWidth={1.75} />
+                    <span>
+                      Demo mode is on because Supabase is not configured. Sign-in uses fictional browser-only data.
+                      Add Supabase keys to use real staff accounts and office data.
+                    </span>
+                  </div>
+                )}
               </div>
             ) : (
-              <form onSubmit={submit} noValidate className="mt-6 flex flex-col gap-4">
+              <form onSubmit={submit} noValidate style={{ display: "flex", flexDirection: "column", gap: 14, marginTop: 20 }}>
                 {provider && (
-                  <div className="flex flex-wrap items-center gap-3 rounded-card border border-border bg-bg/70 p-3">
-                    <span className="flex h-12 w-20 shrink-0 items-center justify-center rounded-control bg-white p-1.5 shadow-[0_1px_2px_rgb(14_22_38/0.1)]">
+                  <div className="of-selected-office">
+                    <span
+                      className="of-logo-tile of-logo-sm"
+                      style={{ borderBottom: `3px solid ${provider.brandColor}` }}
+                    >
                       <Image
                         src={provider.logo}
                         alt={`${provider.name} logo`}
-                        width={96}
-                        height={40}
+                        width={64}
+                        height={30}
                         unoptimized
-                        className="max-h-8 w-auto max-w-full object-contain"
+                        style={{ maxHeight: 28 }}
                       />
                     </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium text-text">{provider.name}</p>
-                      <p className="text-xs text-text-muted">Office staff access</p>
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div style={{ fontSize: 14, fontWeight: 600 }}>{provider.name}</div>
+                      <div className="of-subtle">Office staff access</div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={back}
-                      className="inline-flex min-h-11 items-center gap-1 rounded-control px-2 text-sm text-accent-strong hover:bg-surface-2"
-                    >
-                      <ArrowLeft aria-hidden className="size-4" strokeWidth={1.75} />
+                    <button type="button" className="of-btn of-btn-ghost of-btn-sm" onClick={back}>
+                      <ArrowLeft aria-hidden size={15} strokeWidth={1.75} />
                       Change
                     </button>
                   </div>
                 )}
 
-                <Field label="Office branch">
-                  {(p) => (
-                    <Select value={branchId} onChange={(e) => setBranchId(e.target.value)} {...p}>
-                      {provider?.branches.map((b) => (
-                        <option key={b.id} value={b.id}>
-                          {b.name} — {b.city}
-                        </option>
-                      ))}
-                    </Select>
-                  )}
-                </Field>
+                <div className="of-field">
+                  <label className="of-label" htmlFor="office-branch">
+                    Office branch
+                  </label>
+                  <select
+                    id="office-branch"
+                    className="of-input"
+                    value={branchId}
+                    onChange={(e) => setBranchId(e.target.value)}
+                  >
+                    {provider?.branches.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.name} — {b.city}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-                <Field label="Staff email" hint="Use your work email. Demo: add 'supervisor' to preview that role.">
-                  {(p) => (
-                    <div className="relative">
-                      <UserRound
-                        aria-hidden
-                        className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-text-subtle"
-                        strokeWidth={1.75}
-                      />
-                      <Input
-                        type="email"
-                        autoComplete="username"
-                        inputMode="email"
-                        className="pl-9"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        {...p}
-                      />
-                    </div>
-                  )}
-                </Field>
+                <div className="of-field">
+                  <label className="of-label" htmlFor="office-email">
+                    Staff email
+                  </label>
+                  <div style={{ position: "relative" }}>
+                    <Mail
+                      aria-hidden
+                      size={16}
+                      strokeWidth={1.75}
+                      style={{
+                        position: "absolute",
+                        top: "50%",
+                        left: 11,
+                        transform: "translateY(-50%)",
+                        color: "var(--of-subtle)",
+                        pointerEvents: "none",
+                      }}
+                    />
+                    <input
+                      id="office-email"
+                      className="of-input"
+                      style={{ paddingLeft: 34 }}
+                      type="email"
+                      inputMode="email"
+                      autoComplete="username"
+                      placeholder="you@yourprovider.office"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      required
+                    />
+                  </div>
+                </div>
 
-                <Field label="Password" hint="Demo password is prefilled. Use at least 6 characters.">
-                  {(p) => (
-                    <PasswordInput
+                <div className="of-field">
+                  <label className="of-label" htmlFor="office-password">
+                    Password
+                  </label>
+                  <div className="of-password-wrap">
+                    <LockKeyhole
+                      aria-hidden
+                      size={16}
+                      strokeWidth={1.75}
+                      style={{
+                        position: "absolute",
+                        top: "50%",
+                        left: 11,
+                        transform: "translateY(-50%)",
+                        color: "var(--of-subtle)",
+                        pointerEvents: "none",
+                      }}
+                    />
+                    <input
+                      id="office-password"
+                      className="of-input"
+                      style={{ paddingLeft: 34 }}
+                      type={showPassword ? "text" : "password"}
                       autoComplete="current-password"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      {...p}
+                      required
                     />
-                  )}
-                </Field>
+                    <button
+                      type="button"
+                      className="of-password-toggle"
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-label={showPassword ? "Hide password" : "Show password"}
+                      aria-pressed={showPassword}
+                    >
+                      {showPassword ? (
+                        <EyeOff aria-hidden size={17} strokeWidth={1.75} />
+                      ) : (
+                        <Eye aria-hidden size={17} strokeWidth={1.75} />
+                      )}
+                    </button>
+                  </div>
+                </div>
 
-                {error && (
-                  <p role="alert" className="rounded-control border border-danger-border bg-danger-soft px-3 py-2 text-sm text-danger">
-                    {error}
-                  </p>
+                {demo ? (
+                  <div className="of-alert of-alert-info">
+                    <Info aria-hidden size={16} strokeWidth={1.75} />
+                    <span>
+                      Demo sign-in: any email and password with 6 or more characters works. The fields are prefilled.
+                      Use an email containing <strong>supervisor</strong> to preview that role.
+                    </span>
+                  </div>
+                ) : (
+                  <div className="of-alert">
+                    <ShieldCheck aria-hidden size={16} strokeWidth={1.75} />
+                    <span>
+                      Office staff accounts are created by an office admin. If you do not have one, contact your
+                      supervisor.
+                    </span>
+                  </div>
                 )}
 
-                <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
-                  <Button onClick={back}>
-                    <ArrowLeft aria-hidden className="size-4" strokeWidth={1.75} />
+                {error && (
+                  <div className="of-alert of-alert-danger" role="alert">
+                    {error}
+                  </div>
+                )}
+
+                <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: 10 }}>
+                  <button type="button" className="of-btn of-btn-secondary" onClick={back} disabled={busy}>
+                    <ArrowLeft aria-hidden size={16} strokeWidth={1.75} />
                     Back
-                  </Button>
-                  <Button type="submit" variant="primary" loading={busy}>
-                    <ShieldCheck aria-hidden className="size-4" strokeWidth={1.75} />
-                    Sign in to office portal
-                  </Button>
+                  </button>
+                  <button type="submit" className="of-btn of-btn-primary" disabled={busy}>
+                    {busy ? (
+                      <Loader2 aria-hidden size={16} strokeWidth={1.75} className="of-spin" />
+                    ) : (
+                      <ShieldCheck aria-hidden size={16} strokeWidth={1.75} />
+                    )}
+                    {busy ? "Signing in…" : "Sign in to office desk"}
+                  </button>
                 </div>
               </form>
             )}
-
-            <p className="mt-6 flex items-start gap-2 rounded-control border border-warning-border bg-warning-soft p-3 text-xs leading-5 text-warning">
-              <IdCard aria-hidden className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} />
-              Prototype sign-in: this portal uses fictional demo cases and stores the session in this browser. It is
-              not connected to real staff accounts or real customer records.
-            </p>
           </div>
-        </div>
 
-        <p className="mt-5 text-center text-xs text-text-muted">
-          Not office staff?{" "}
-          <Link href="/login" className="text-accent-strong underline-offset-2 hover:underline">
-            Sign in to your incident workspace
-          </Link>
-          .
-        </p>
+          <p style={{ margin: "16px 0 0", textAlign: "center", fontSize: 12, color: "var(--of-muted)" }}>
+            Not telecom staff?{" "}
+            <Link href="/" className="of-link">
+              Go to the customer site
+            </Link>
+            .
+          </p>
+        </div>
       </main>
     </div>
   );

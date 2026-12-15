@@ -4,6 +4,7 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/supabase/config";
 import { demoDecision } from "@/lib/server/demo";
 
 const PROTECTED = ["/dashboard", "/incidents", "/knowledge", "/settings", "/reset-password"];
+const OFFICE_PROTECTED = ["/office/dashboard"];
 
 /**
  * Refreshes the Supabase session cookie and redirects anonymous users to /login.
@@ -36,10 +37,11 @@ export async function proxy(request: NextRequest) {
 
   const { data } = await supabase.auth.getUser();
   const path = request.nextUrl.pathname;
-  const isProtected = PROTECTED.some((p) => path === p || path.startsWith(p + "/"));
+  const isOffice = OFFICE_PROTECTED.some((p) => path === p || path.startsWith(p + "/"));
+  const isProtected = isOffice || PROTECTED.some((p) => path === p || path.startsWith(p + "/"));
   if (!data.user && isProtected) {
     const url = request.nextUrl.clone();
-    url.pathname = "/login";
+    url.pathname = isOffice ? "/office/login" : "/login";
     url.search = "";
     url.searchParams.set("next", path + request.nextUrl.search);
     return NextResponse.redirect(url);

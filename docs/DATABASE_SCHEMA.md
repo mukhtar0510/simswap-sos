@@ -1,6 +1,6 @@
 # Database schema
 
-Migrations: `supabase/migrations/20260101000000_init.sql` then `supabase/migrations/20261215000000_harden.sql` (read-only grants, integrity triggers, rate limiting; see below). Seed: `supabase/seed.sql` (placeholder knowledge only).
+Migrations: `supabase/migrations/20260101000000_init.sql`, `supabase/migrations/20260101000001_grant_data_api_access.sql`, `supabase/migrations/20261215000000_harden.sql` (read-only grants, integrity triggers, rate limiting; see below), then `supabase/migrations/20261216000000_office_portal.sql` (separate office portal tables; see below). Seed: `supabase/seed.sql` (placeholder knowledge only).
 Column names equal the field names in `src/types/domain.ts`. UUID PKs (`gen_random_uuid()`), `timestamptz`, text columns with CHECK constraints instead of enum types.
 
 | Table | Purpose / notable columns |
@@ -36,3 +36,23 @@ Original policies (init migration). After the harden migration only the SELECT p
 - Storage: private bucket `evidence` (4 MiB after hardening, mime allow-list); the only `storage.objects` policy is SELECT when the first path segment equals `auth.uid()`; uploads and deletes are server-side. Object path: `{user_id}/{incident_id}/{uuid}`.
 
 Not verified against a live database (no Supabase access in the build environment). Run the migration in a scratch project and test policies with two users before launch.
+
+## Office portal schema (20261216000000_office_portal.sql)
+
+Separate from the customer tables; office staff do not get access to `public.incidents` through these tables or the office API.
+
+| Table | Purpose / notable columns |
+|---|---|
+| telecom_offices | `id text` PK (slug matching `src/lib/office/catalog.ts`, e.g. `mtn-ikeja`), `provider_id`, `provider_name`, `branch_name`, `city`, `logo_path`, `active`; 12 seeded rows |
+| office_staff | `user_id uuid` unique FK to `auth.users` (cascade), `office_id` FK, `full_name`, `email`, `role` (`agent` / `supervisor` / `office_admin`), `active` |
+| office_cases | `case_ref` unique default `CASE-00001` from `office_case_ref_seq`; `office_id`; customer fields; `incident_type`, `priority`, `status` (`new`/`open`/`waiting_customer`/`resolved`/`closed`), `summary`, `evidence_summary`; `assignee_id` FK office_staff; verification columns (`verification_decision`, `verification_checked_nin/biometrics/form/proxy`, `verification_note`, `verified_by`, `verified_at`); `customer_confirmation_state`; `created_by`; `resolved_at`, `closed_at` |
+| office_case_messages | `case_id` cascade, `office_id`, `direction` (`outbound`/`inbound`), `channel` (`email`/`sms`/`phone`/`in_person`), `subject`, `body`, `author_staff_id`, `author_name` |
+| office_case_notes | `case_id` cascade, `office_id`, `body`, `author_staff_id`, `author_name` |
+| office_case_events | append-only audit trail: `case_id` cascade, `office_id`, `actor_staff_id`, `actor_name`, `actor_role`, `action`, `summary`, `metadata jsonb` |
+
+- **Triggers:** `enforce_case_assignee_same_office` (assignee must be active staff of the same office), `prevent_case_office_change` (`office_id` immutable), `enforce_case_child_office` on messages/notes/events (child `office_id` must match its case), plus `set_updated_at` on offices, staff and cases.
+- **RLS:** enabled on all six tables. `authenticated` has SELECT only, scoped by `public.app_office_id()` (the active `office_staff.office_id` for `auth.uid()`, SECURITY DEFINER, `search_path = ''`). `office_staff` also allows a user to select their own row. No write policies; `anon` has no table access.
+- **Grants:** `authenticated` SELECT on the six tables; `service_role` SELECT/INSERT/UPDATE/DELETE on the six tables and USAGE/SELECT on `office_case_ref_seq`. Trigger functions are revoked from API roles.
+- **Customer isolation:** a Supabase auth user with no active `office_staff` row sees zero rows and gets 403 from `/api/office/*`. Office staff tokens do not grant access to `public.incidents` (customer RLS is owner-only).
+- **Provisioning staff:** create the user in Supabase Auth (email + password, or invite), then insert a row in `public.office_staff` with `user_id` = the auth user id, an `office_id` from `telecom_offices` (e.g. `mtn-ikeja`), `full_name`, `email`, and `role`. See `HANDOFF.md` section 2a.
+- Not verified against a live database yet.
