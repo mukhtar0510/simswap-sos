@@ -54,8 +54,15 @@ Green is the only accent. There is no blue.
 1. **Provenance tags.** Every fact or piece of guidance says where it came from: Reported (by you), Extracted (needs review), Official source, AI suggestion. Colour plus an icon plus a text label, never colour alone. AI is a restrained slate-indigo, not a highlight.
 2. **Case-file header.** Mono case ID (e.g. `SOS-7F3A`), status, confirmation label and opened date, with the line "This report is based on the information you provided. It does not independently confirm a SIM replacement."
 
+## Depth, glass and motion (restrained)
+- **Ambient background:** fixed, decorative wash (green/ink tints at low alpha), masked grid, slow colour orbs and rotating signal rings (`components/AmbientBackground.tsx`). Must stay subtle so text keeps AA contrast.
+- **Glass is an accent, never the main surface:** `.glass` / `.glass-strong` for the shell (sidebar, header, mobile nav), hero, dialogs, tabs and quiet panels; content cards use `.surface-card` (white, hairline, layered shadow). `.glass-ink` is the one dark contrast panel.
+- **3D:** `components/TiltCard.tsx` tilts cards under the pointer with a soft glare (mouse only, disabled for reduced motion). The landing case-file hero uses a layered CSS 3D stack.
+- **2D motion:** `animate-rise` entrance (with short stagger), `progress-fill` shimmer, floating chips, pulsing status dot. 150–300 ms ease-out; all disabled under `prefers-reduced-motion`.
+- **Surfaces still use semantic tokens**, one green accent, lucide icons only.
+
 ## Not allowed
-Gradients, glassmorphism, glows, emoji as icons, sparkles for AI, the generic three-card feature grid, "Supercharge / Unlock" hero copy, fake stats or testimonials, and any wording that claims detection, reversal, securing accounts or guaranteed recovery.
+Purple-to-blue or pink gradients, glass as the main content surface, neon glows, "aurora" blobs behind text, emoji as icons, sparkles for AI, the generic three-card feature grid, "Supercharge / Unlock" hero copy, fake stats or testimonials, and any wording that claims detection, reversal, securing accounts or guaranteed recovery.
 
 ## Accessibility
 WCAG AA contrast, visible focus ring (`accent`, 2px, 2px offset), 44px tap targets, works at 360px wide. Form errors use `role="alert"` and are tied to fields with `aria-describedby`. Strength hints and status use text, not colour alone.

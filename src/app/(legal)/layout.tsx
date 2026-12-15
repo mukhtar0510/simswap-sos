@@ -2,18 +2,24 @@ import Link from "next/link";
 import { Brand } from "@/components/Brand";
 import { SiteFooter } from "@/components/SiteFooter";
 import { buttonClasses } from "@/components/ui/button";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 export default function LegalLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="mx-auto flex w-full max-w-3xl items-center justify-between px-4 py-4 sm:px-6">
-        <Brand />
-        <Link href="/login" className={buttonClasses("ghost")}>
-          Sign in
-        </Link>
+      <header className="sticky top-0 z-30 px-4 pt-3 sm:px-6">
+        <div className="glass mx-auto flex w-full max-w-4xl items-center justify-between rounded-sheet px-4 py-2">
+          <Brand />
+          <div className="flex items-center gap-2">
+            <ThemeToggle />
+            <Link href="/login" className={buttonClasses("secondary", "px-4")}>
+              Sign in
+            </Link>
+          </div>
+        </div>
       </header>
-      <main id="main" className="mx-auto w-full max-w-3xl flex-1 px-4 pb-16 pt-4 sm:px-6">
-        {children}
+      <main id="main" className="mx-auto w-full max-w-4xl flex-1 px-4 pb-16 pt-8 sm:px-6">
+        <div className="glass-strong animate-rise rounded-sheet p-6 shadow-card sm:p-9">{children}</div>
       </main>
       <SiteFooter />
     </div>

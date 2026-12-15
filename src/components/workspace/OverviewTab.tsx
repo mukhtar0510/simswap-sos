@@ -45,7 +45,7 @@ function FactRow({ fact, incidentId, evidenceName }: { fact: ExtractedFact; inci
   }[fact.review_state];
 
   return (
-    <li className="rounded-card border border-border bg-surface p-4">
+    <li className="surface-card lift rounded-card p-4">
       <div className="flex flex-wrap items-center gap-2">
         <h4 className="text-sm font-medium text-text-muted">{factFieldLabel(fact.field)}</h4>
         <ProvenanceTag provenance={fact.review_state === "pending" ? "extracted" : "reported"} />

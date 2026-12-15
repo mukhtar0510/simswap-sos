@@ -3,8 +3,8 @@ import { cn } from "@/lib/utils";
 
 export function SiteFooter({ className }: { className?: string }) {
   return (
-    <footer className={cn("border-t border-border px-4 py-6 text-center text-xs text-text-muted", className)}>
-      <nav aria-label="Legal" className="mb-2 flex justify-center gap-4">
+    <footer className={cn("border-t border-border/80 px-4 py-8 text-center text-xs text-text-muted", className)}>
+      <nav aria-label="Legal" className="mb-2 flex justify-center gap-5">
         <Link href="/privacy" className="inline-flex min-h-11 items-center text-accent-strong underline-offset-2 hover:underline">
           Privacy Policy
         </Link>
@@ -12,7 +12,7 @@ export function SiteFooter({ className }: { className?: string }) {
           Terms of Use
         </Link>
       </nav>
-      <p>
+      <p className="mx-auto max-w-prose leading-5">
         SIMSwap SOS organizes information. It is not legal advice and is not affiliated with any provider, bank or
         regulator.
       </p>

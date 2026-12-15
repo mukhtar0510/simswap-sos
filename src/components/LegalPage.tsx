@@ -4,9 +4,10 @@ export const LEGAL_UPDATED = "2026-12-15";
 
 export function LegalPage({ title, intro, children }: { title: string; intro: string; children: React.ReactNode }) {
   return (
-    <article className="flex flex-col gap-6">
+    <article className="flex flex-col gap-7">
       <header className="flex flex-col gap-3">
-        <h1 className="text-xl font-semibold text-text">{title}</h1>
+        <p className="font-mono text-xs uppercase tracking-[0.14em] text-accent-strong">Legal</p>
+        <h1 className="text-xl font-semibold tracking-tight text-text sm:text-2xl">{title}</h1>
         <p className="font-mono text-sm text-text-muted">Last updated: {LEGAL_UPDATED}</p>
         <p
           role="note"
@@ -15,16 +16,16 @@ export function LegalPage({ title, intro, children }: { title: string; intro: st
           <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} />
           Draft — have this reviewed before public launch.
         </p>
-        <p className="text-base text-text">{intro}</p>
+        <p className="text-base leading-7 text-text">{intro}</p>
       </header>
-      <div className="flex flex-col gap-6">{children}</div>
+      <div className="flex flex-col gap-7">{children}</div>
     </article>
   );
 }
 
 export function LegalSection({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="flex flex-col gap-2">
+    <section className="flex flex-col gap-2 border-t border-border/80 pt-5">
       <h2 className="text-lg font-semibold text-text">{title}</h2>
       <div className="flex flex-col gap-2 text-sm leading-6 text-text-muted [&_li]:ml-5 [&_li]:list-disc [&_strong]:font-medium [&_strong]:text-text">
         {children}

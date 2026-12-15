@@ -19,7 +19,10 @@ export function ErrorState({
   return (
     <div
       role="alert"
-      className={cn("flex flex-col items-start gap-3 rounded-card border border-danger-border bg-danger-soft p-4", className)}
+      className={cn(
+        "flex flex-col items-start gap-3 rounded-card border border-danger-border bg-danger-soft/90 p-4 shadow-[inset_0_1px_0_rgb(255_255_255/0.6)]",
+        className,
+      )}
     >
       <div className="flex items-center gap-2 text-danger">
         <TriangleAlert aria-hidden className="size-5" strokeWidth={1.75} />

@@ -1,8 +1,8 @@
 export function AuthHeading({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
     <div>
-      <h1 className="text-xl font-semibold text-text">{title}</h1>
-      {children && <p className="mt-1 text-sm text-text-muted">{children}</p>}
+      <h1 className="text-xl font-semibold tracking-tight text-text sm:text-2xl">{title}</h1>
+      {children && <p className="mt-1.5 text-sm leading-6 text-text-muted">{children}</p>}
     </div>
   );
 }

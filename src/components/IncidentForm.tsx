@@ -80,8 +80,10 @@ function RadioCard({
   return (
     <label
       className={cn(
-        "flex min-h-11 cursor-pointer items-start gap-3 rounded-card border p-3 transition-colors duration-150 ease-out has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent",
-        checked ? "border-accent bg-accent-soft" : "border-border hover:border-control-border",
+        "flex min-h-11 cursor-pointer items-start gap-3 rounded-card border p-3.5 transition-[border-color,background-color,transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent",
+        checked
+          ? "border-accent bg-accent-soft shadow-[0_0_0_1px_var(--accent),0_8px_20px_-14px_rgb(12_125_70/0.55)]"
+          : "border-border bg-bg/75 hover:border-control-border hover:shadow-card",
       )}
     >
       {children}
@@ -147,9 +149,10 @@ export function IncidentForm() {
   if (created) {
     return (
       <div className="flex flex-col gap-5">
-        <div className="rounded-card border border-border bg-surface p-5">
-          <p className="font-mono text-sm text-text-subtle">CASE FILE</p>
-          <p className="mt-1 font-mono text-xl font-medium text-text">{caseId(created.id)}</p>
+        <div className="glass relative overflow-hidden rounded-sheet p-5">
+          <div aria-hidden className="pointer-events-none absolute -right-16 -top-20 size-52 rounded-full bg-accent/15 blur-3xl" />
+          <p className="relative font-mono text-sm text-text-subtle">CASE FILE</p>
+          <p className="relative mt-1 font-mono text-xl font-medium text-text">{caseId(created.id)}</p>
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <IncidentStatusBadge status={created.status} />
             <span className="text-sm text-text-muted">{confirmationLabels[created.confirmation_state]}</span>
@@ -181,15 +184,22 @@ export function IncidentForm() {
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-6">
       <div>
-        <p className="font-mono text-sm text-text-muted" aria-live="polite">
+        <p className="glass inline-flex items-center gap-2 rounded-full px-3 py-1 font-mono text-xs text-text-muted" aria-live="polite">
+          <span className="pulse-dot inline-block size-1.5 rounded-full bg-accent" aria-hidden />
           Step {step + 1} of {STEPS.length}
         </p>
         <div className="mt-2 flex gap-1.5" aria-hidden>
           {STEPS.map((s, i) => (
-            <span key={s.title} className={cn("h-1 flex-1 rounded-control", i <= step ? "bg-accent" : "bg-surface-2")} />
+            <span
+              key={s.title}
+              className={cn(
+                "h-1.5 flex-1 rounded-control transition-colors duration-300",
+                i <= step ? "bg-accent shadow-[0_0_8px_rgb(12_125_70/0.35)]" : "bg-surface-2",
+              )}
+            />
           ))}
         </div>
-        <h2 className="mt-3 text-lg font-semibold text-text">{STEPS[step]!.title}</h2>
+        <h2 className="mt-3 text-lg font-semibold tracking-tight text-text">{STEPS[step]!.title}</h2>
       </div>
 
       {step === 0 && (
@@ -339,7 +349,7 @@ export function IncidentForm() {
 
 function ReviewBlock({ title, onEdit, children }: { title: string; onEdit: () => void; children: React.ReactNode }) {
   return (
-    <div className="rounded-card border border-border bg-surface p-4">
+    <div className="surface-card rounded-card p-4">
       <div className="mb-1 flex items-center justify-between">
         <h3 className="text-sm font-medium text-text-muted">{title}</h3>
         <button

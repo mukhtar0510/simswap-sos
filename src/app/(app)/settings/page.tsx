@@ -20,8 +20,14 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="mx-auto flex max-w-2xl flex-col gap-6">
-      <h1 className="text-xl font-semibold text-text">Settings</h1>
+    <div className="mx-auto flex max-w-2xl flex-col gap-5">
+      <div className="glass relative animate-rise overflow-hidden rounded-sheet p-5 sm:p-6">
+        <div aria-hidden className="pointer-events-none absolute -right-16 -top-20 size-52 rounded-full bg-accent/15 blur-3xl" />
+        <div className="relative">
+          <p className="font-mono text-xs uppercase tracking-[0.14em] text-accent-strong">Your account</p>
+          <h1 className="mt-1.5 text-xl font-semibold tracking-tight text-text sm:text-2xl">Settings</h1>
+        </div>
+      </div>
       <ProfileSection />
       <EmailSection />
       <PasswordSection />

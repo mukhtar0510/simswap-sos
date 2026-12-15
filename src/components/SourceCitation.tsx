@@ -8,7 +8,7 @@ import { ProvenanceTag } from "./ProvenanceTag";
 export function SourceCitation({ citation, compact }: { citation: SourceCitationData; compact?: boolean }) {
   const review = citation.source_status !== "current";
   return (
-    <div className="flex flex-col gap-1.5 rounded-control border border-border bg-bg p-3 text-sm">
+    <div className="flex flex-col gap-1.5 rounded-card border border-border bg-bg/75 p-3 text-sm shadow-[0_1px_2px_rgb(14_22_38/0.04)]">
       <div className="flex flex-wrap items-center gap-2">
         {!review && <ProvenanceTag provenance="official_source" />}
         <span

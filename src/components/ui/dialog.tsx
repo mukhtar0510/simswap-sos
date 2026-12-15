@@ -34,10 +34,10 @@ export function Dialog({
       onClick={(e) => {
         if (e.target === ref.current) onClose();
       }}
-      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-sheet border border-border bg-bg p-0 text-text shadow-dialog backdrop:bg-overlay"
+      className="glass-strong m-auto w-[calc(100%-2rem)] max-w-md rounded-sheet border border-glass-border p-0 text-text shadow-dialog backdrop:bg-overlay backdrop:backdrop-blur-[2px]"
     >
       {open && (
-        <div className="flex flex-col gap-4 p-5">
+        <div className="flex animate-rise flex-col gap-4 p-5">
           <h2 id={titleId} className="text-lg font-semibold text-text">
             {title}
           </h2>

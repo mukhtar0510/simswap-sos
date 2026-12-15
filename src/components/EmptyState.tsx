@@ -16,13 +16,15 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        "flex flex-col items-start gap-3 rounded-card border border-dashed border-border-strong p-5",
+        "glass flex flex-col items-start gap-3 rounded-card border-dashed p-5 sm:p-6",
         className,
       )}
     >
-      {icon && <div className="text-text-subtle">{icon}</div>}
+      {icon && (
+        <div className="flex size-11 items-center justify-center rounded-card bg-accent-soft text-accent-strong">{icon}</div>
+      )}
       <h3 className="text-base font-semibold text-text">{title}</h3>
-      {children && <div className="max-w-prose text-sm text-text-muted">{children}</div>}
+      {children && <div className="max-w-prose text-sm leading-6 text-text-muted">{children}</div>}
       {action}
     </div>
   );

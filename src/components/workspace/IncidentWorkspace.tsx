@@ -25,8 +25,8 @@ export function IncidentWorkspace({ incidentId }: { incidentId: string }) {
   if (isLoading) {
     return (
       <div role="status" aria-label="Loading case file" className="flex flex-col gap-4">
-        <div className="h-32 rounded-card border border-border bg-surface" />
-        <div className="h-64 rounded-card border border-border bg-surface" />
+        <div className="glass h-32 animate-pulse rounded-sheet" />
+        <div className="glass h-64 animate-pulse rounded-sheet" />
       </div>
     );
   }
@@ -65,15 +65,16 @@ export function IncidentWorkspace({ incidentId }: { incidentId: string }) {
         Dashboard
       </Link>
 
-      <header className="rounded-card border border-border bg-surface p-4 sm:p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
+      <header className="glass relative animate-rise overflow-hidden rounded-sheet p-5 sm:p-6">
+        <div aria-hidden className="pointer-events-none absolute -right-16 -top-20 size-52 rounded-full bg-accent/15 blur-3xl" />
+        <div className="relative flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="font-mono text-xs text-text-subtle">CASE FILE</p>
-            <h1 className="font-mono text-xl font-medium text-text">{caseId(incident.id)}</h1>
+            <p className="font-mono text-xs uppercase tracking-[0.14em] text-accent-strong">Case file</p>
+            <h1 className="mt-1 font-mono text-2xl font-medium tracking-tight text-text">{caseId(incident.id)}</h1>
           </div>
           <IncidentStatusBadge status={incident.status} />
         </div>
-        <dl className="mt-4 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
+        <dl className="relative mt-5 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
           <div>
             <dt className="text-text-subtle">Type (your choice)</dt>
             <dd className="text-text">{incidentTypeLabels[incident.incident_type]}</dd>
@@ -87,7 +88,7 @@ export function IncidentWorkspace({ incidentId }: { incidentId: string }) {
             <dd className="font-mono text-text">{formatDate(incident.created_at)}</dd>
           </div>
         </dl>
-        <p className="mt-4 border-t border-border pt-3 text-sm text-text-muted">{STATUS_NOTE}</p>
+        <p className="relative mt-4 border-t border-border pt-3 text-sm text-text-muted">{STATUS_NOTE}</p>
       </header>
 
       <Tabs tabs={tabs} value={tab} onChange={setTab} label="Case sections" />

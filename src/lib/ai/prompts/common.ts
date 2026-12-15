@@ -1,4 +1,4 @@
-export const PROMPT_VERSION = "prompts.v1";
+export const PROMPT_VERSION = "prompts.v2";
 
 /** Rules shared by every task. Appended to each system prompt. */
 export const SAFETY_RULES = `

@@ -5,7 +5,15 @@ export function Card({
   as: Tag = "div",
   ...props
 }: React.ComponentProps<"div"> & { as?: "div" | "section" | "article" | "li" }) {
-  return <Tag className={cn("rounded-card border border-border bg-bg shadow-card p-4 sm:p-5", className)} {...(props as object)} />;
+  return (
+    <Tag
+      className={cn(
+        "surface-card rounded-card p-4 transition-[transform,box-shadow,border-color] duration-200 ease-out sm:p-5",
+        className,
+      )}
+      {...(props as object)}
+    />
+  );
 }
 
 export function SectionTitle({

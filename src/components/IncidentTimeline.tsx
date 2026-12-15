@@ -57,12 +57,12 @@ export function IncidentTimeline({
         {sorted.length === 0 ? (
           <EmptyState title="No events yet">Add what happened and when. Rough times are fine.</EmptyState>
         ) : (
-          <ol className="relative flex flex-col gap-4 border-l border-border-strong pl-5">
+          <ol className="relative ml-1 flex flex-col gap-5 border-l-2 border-accent-border pl-6">
             {sorted.map((ev) => {
               const src = ev.source_evidence_id ? evidence.find((x) => x.id === ev.source_evidence_id) : null;
               return (
                 <li key={ev.id} className="relative">
-                  <span aria-hidden className="absolute -left-[26px] top-1.5 size-2.5 rounded-full border border-control-border bg-bg" />
+                  <span aria-hidden className="absolute -left-[31px] top-1.5 size-3 rounded-full border-2 border-accent bg-bg shadow-[0_0_0_3px_rgb(12_125_70/0.12)]" />
                   <p className="font-mono text-xs text-text-muted">
                     {ev.event_at ? formatDateTime(ev.event_at) : `Time not given (added ${formatDateTime(ev.created_at)})`}
                   </p>

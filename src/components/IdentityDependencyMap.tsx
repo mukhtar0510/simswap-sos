@@ -45,7 +45,7 @@ export function IdentityDependencyMap({ incidentId, items }: { incidentId: strin
 
   return (
     <div className="flex flex-col gap-6">
-      <p className="flex gap-2 rounded-card border border-border bg-surface p-4 text-sm text-text">
+      <p className="glass flex gap-2 rounded-card p-4 text-sm leading-6 text-text">
         <Info aria-hidden className="mt-0.5 size-4 shrink-0 text-accent-strong" strokeWidth={1.75} />
         <span>
           {IDENTITY_NOTE} List services that send codes or alerts to this number, so you can decide what to review first.
@@ -92,7 +92,7 @@ export function IdentityDependencyMap({ incidentId, items }: { incidentId: strin
               {inGroup.map((d) => (
                 <li
                   key={d.id}
-                  className="flex flex-col gap-3 rounded-card border border-border bg-surface p-3 sm:flex-row sm:items-center sm:justify-between"
+                  className="surface-card lift flex flex-col gap-3 rounded-card p-3 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div className="min-w-0">
                     <p className="break-words text-sm font-medium text-text">{d.service_name}</p>

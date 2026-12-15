@@ -34,7 +34,7 @@ export function RecoveryActionCard({
   return (
     <li
       className={cn(
-        "rounded-card border bg-surface p-4 sm:p-5",
+        "surface-card lift rounded-card p-4 sm:p-5",
         done ? "border-success-border" : action.priority === "urgent" ? "border-danger-border" : "border-border",
       )}
     >

@@ -24,7 +24,7 @@ export function FlashNotice() {
   return (
     <div
       role="status"
-      className="mx-auto flex w-full max-w-5xl items-start gap-2 border-b border-success-border bg-success-soft px-4 py-3 text-sm text-success sm:px-6"
+      className="mx-auto flex w-full max-w-5xl animate-rise items-start gap-2 border-b border-success-border bg-success-soft/90 px-4 py-3 text-sm text-success backdrop-blur sm:px-6"
     >
       <CircleCheck aria-hidden className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} />
       <p className="flex-1">{MESSAGES[key]}</p>

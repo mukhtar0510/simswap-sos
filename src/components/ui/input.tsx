@@ -2,8 +2,9 @@ import { useId } from "react";
 import { cn } from "@/lib/utils";
 
 const control =
-  "w-full min-h-11 rounded-control border border-control-border bg-bg px-3 text-base text-text " +
-  "placeholder:text-text-subtle transition-colors duration-150 ease-out hover:border-text-muted focus-visible:border-accent " +
+  "w-full min-h-11 rounded-control border border-control-border bg-bg/90 px-3 text-base text-text " +
+  "shadow-[inset_0_1px_2px_rgb(14_22_38/0.04)] placeholder:text-text-subtle transition-[border-color,box-shadow] duration-150 ease-out " +
+  "hover:border-text-muted focus-visible:border-accent focus-visible:shadow-[0_0_0_3px_rgb(12_125_70/0.14)] " +
   "disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-danger";
 
 export function Input({ className, ...props }: React.ComponentProps<"input">) {

@@ -1,8 +1,20 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { FileText, ImageIcon, Paperclip, RotateCw, StickyNote, Trash2, TriangleAlert, Upload, X } from "lucide-react";
+import {
+  FileText,
+  ImageIcon,
+  MessageSquareText,
+  Mail,
+  Paperclip,
+  RotateCw,
+  StickyNote,
+  Trash2,
+  TriangleAlert,
+  Upload,
+  X,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, SectionTitle } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
@@ -15,11 +27,19 @@ import { errorText } from "@/lib/api/errors";
 import { qk, useDeleteEvidence } from "@/lib/api/hooks";
 import { extractionStatusLabels } from "@/lib/labels";
 import { UPLOAD_WARNING } from "@/lib/copy";
-import { formatBytes, formatDateTime, fromLocalInput } from "@/lib/utils";
+import { isDemoMode } from "@/lib/supabase/config";
+import { cn, formatBytes, formatDateTime, fromLocalInput } from "@/lib/utils";
 import type { Evidence } from "@/types/domain";
 
 export const ALLOWED_TYPES = ["image/png", "image/jpeg", "image/webp", "application/pdf", "text/plain"] as const;
 export const MAX_BYTES = 4 * 1024 * 1024;
+
+const QUICK_LABELS = [
+  { label: "Chat screenshot", icon: MessageSquareText },
+  { label: "Email screenshot", icon: Mail },
+  { label: "Provider SMS", icon: MessageSquareText },
+  { label: "Other", icon: FileText },
+] as const;
 
 interface QueueItem {
   key: string;
@@ -39,14 +59,51 @@ function checkFile(f: File): string | null {
   return null;
 }
 
+/**
+ * Phone screenshots can be larger than the 4 MB upload limit. If an image is over 3.5 MB,
+ * shrink it in the browser and re-encode to WebP before upload. The original is used on failure.
+ */
+async function shrinkImage(file: File): Promise<File> {
+  if (!file.type.startsWith("image/")) return file;
+  if (file.size <= 3.5 * 1024 * 1024) return file;
+  try {
+    const url = URL.createObjectURL(file);
+    let img: HTMLImageElement;
+    try {
+      img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error("decode failed"));
+        el.src = url;
+      });
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+    const scale = Math.min(1, 2400 / Math.max(img.naturalWidth, img.naturalHeight));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return file;
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/webp", 0.9));
+    if (!blob || blob.size >= file.size || blob.size > MAX_BYTES) return file;
+    return new File([blob], `${file.name.replace(/\.[^.]+$/, "")}.webp`, { type: "image/webp" });
+  } catch {
+    return file;
+  }
+}
+
 export function EvidenceUploader({ incidentId, evidence }: { incidentId: string; evidence: Evidence[] }) {
   const qc = useQueryClient();
   const del = useDeleteEvidence(incidentId);
   const inputRef = useRef<HTMLInputElement>(null);
+  const demo = isDemoMode();
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [description, setDescription] = useState("");
   const [eventAt, setEventAt] = useState("");
   const [fileError, setFileError] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
   const [note, setNote] = useState("");
   const [noteError, setNoteError] = useState<string | null>(null);
   const [noteBusy, setNoteBusy] = useState(false);
@@ -75,13 +132,13 @@ export function EvidenceUploader({ incidentId, evidence }: { incidentId: string;
     }
   }
 
-  function onPick(files: FileList | null) {
+  async function addFiles(files: File[]) {
     setFileError(null);
-    if (!files) return;
-    for (const file of Array.from(files)) {
+    for (const original of files) {
+      const file = await shrinkImage(original);
       const problem = checkFile(file);
       if (problem) {
-        setFileError(`${file.name}: ${problem}`);
+        setFileError(`${original.name}: ${problem}`);
         continue;
       }
       const item: QueueItem = {
@@ -98,6 +155,31 @@ export function EvidenceUploader({ incidentId, evidence }: { incidentId: string;
     setDescription("");
     setEventAt("");
     if (inputRef.current) inputRef.current.value = "";
+  }
+
+  // Keep the newest addFiles for the window paste listener without re-binding on every render.
+  const addFilesRef = useRef(addFiles);
+  useEffect(() => {
+    addFilesRef.current = addFiles;
+  });
+
+  // Paste a copied screenshot (Ctrl+V / Cmd+V) anywhere outside a text field.
+  useEffect(() => {
+    function onPaste(e: ClipboardEvent) {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+      const files = Array.from(e.clipboardData?.files ?? []).filter((f) => f.type.startsWith("image/"));
+      if (files.length === 0) return;
+      e.preventDefault();
+      void addFilesRef.current(files);
+    }
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  }, []);
+
+  function onPick(files: FileList | null) {
+    if (!files) return;
+    void addFiles(Array.from(files));
   }
 
   async function addNote() {
@@ -120,22 +202,86 @@ export function EvidenceUploader({ incidentId, evidence }: { incidentId: string;
   return (
     <div className="flex flex-col gap-6">
       <Card className="flex flex-col gap-4">
-        <SectionTitle as="h3" className="mb-0">
-          Add a file
-        </SectionTitle>
+        <div>
+          <SectionTitle as="h3" className="mb-1">
+            Add a screenshot or file
+          </SectionTitle>
+          <p className="text-sm leading-6 text-text-muted">
+            Upload a screenshot of a chat, an email or a provider message. The AI reads the text for you — no need to
+            copy and paste messages by hand.
+          </p>
+        </div>
         <p role="note" className="flex gap-2 rounded-control border border-warning-border bg-warning-soft p-3 text-sm text-warning">
           <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} />
           {UPLOAD_WARNING}
         </p>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="What is this?" optional hint="For example: text from my provider.">
-            {(p) => <Input value={description} onChange={(e) => setDescription(e.target.value)} {...p} />}
-          </Field>
-          <Field label="Date it relates to" optional>
-            {(p) => <Input type="datetime-local" value={eventAt} onChange={(e) => setEventAt(e.target.value)} {...p} />}
-          </Field>
-        </div>
+
         <div>
+          <p className="mb-2 text-sm font-medium text-text">What is this?</p>
+          <div className="mb-3 flex flex-wrap gap-2">
+            {QUICK_LABELS.map(({ label, icon: Icon }) => (
+              <button
+                key={label}
+                type="button"
+                onClick={() => setDescription(label)}
+                aria-pressed={description === label}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-[border-color,background-color,color] duration-150",
+                  description === label
+                    ? "border-accent bg-accent-soft text-accent-strong"
+                    : "border-border bg-bg/70 text-text-muted hover:border-control-border hover:text-text",
+                )}
+              >
+                <Icon aria-hidden className="size-3.5" strokeWidth={1.75} />
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Describe it" optional hint="For example: chat screenshot from my provider.">
+              {(p) => (
+                <Input
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="Chat screenshot"
+                  {...p}
+                />
+              )}
+            </Field>
+            <Field label="Date it relates to" optional>
+              {(p) => <Input type="datetime-local" value={eventAt} onChange={(e) => setEventAt(e.target.value)} {...p} />}
+            </Field>
+          </div>
+        </div>
+
+        <div
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragging(false);
+            if (e.dataTransfer.files?.length) onPick(e.dataTransfer.files);
+          }}
+          className={cn(
+            "flex flex-col items-center gap-3 rounded-card border border-dashed p-5 text-center transition-[border-color,background-color] duration-200",
+            dragging
+              ? "border-accent bg-accent-soft"
+              : "border-border-strong bg-bg/60 hover:border-accent/70 hover:bg-accent-soft/40",
+          )}
+        >
+          <span className="flex size-11 items-center justify-center rounded-card bg-accent-soft text-accent-strong">
+            <Upload aria-hidden className="size-5" strokeWidth={1.75} />
+          </span>
+          <div>
+            <p className="text-sm font-medium text-text">Drop a screenshot here, or choose a file</p>
+            <p className="mt-1 text-xs leading-5 text-text-muted">
+              Chat screenshots, email screenshots, provider messages, PDFs or plain text. PNG, JPEG, WebP, PDF or TXT.
+              Up to 4 MB each.
+            </p>
+          </div>
           <input
             ref={inputRef}
             id="evidence-file"
@@ -147,13 +293,24 @@ export function EvidenceUploader({ incidentId, evidence }: { incidentId: string;
           />
           <label
             htmlFor="evidence-file"
-            className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-control border border-border-strong bg-surface-2 px-4 text-sm font-medium text-text transition-colors duration-150 ease-out hover:bg-surface-2 has-[:focus-visible]:outline-2"
+            className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-control border border-border-strong bg-bg px-4 text-sm font-medium text-text shadow-[0_1px_2px_rgb(14_22_38/0.06)] transition-[border-color,background-color,transform] duration-200 ease-out hover:-translate-y-0.5 hover:border-accent hover:bg-accent-soft has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent"
           >
             <Upload aria-hidden className="size-4" strokeWidth={1.75} />
             Choose files
           </label>
-          <p className="mt-2 text-xs text-text-muted">PNG, JPEG, WebP, PDF or plain text. Up to 4 MB each.</p>
+          <p className="text-xs text-text-subtle">
+            Tip: copy a screenshot, then press Ctrl+V (or paste on a phone) to add it here. Large images are shrunk
+            automatically.
+          </p>
         </div>
+
+        {demo && (
+          <p className="rounded-control border border-border bg-surface px-3 py-2 text-xs leading-5 text-text-muted">
+            Demo mode stores the image as evidence, but the demo AI does not read image text. Connect an AI key to let the
+            AI read chat and email screenshots.
+          </p>
+        )}
+
         {fileError && (
           <p role="alert" className="text-sm text-danger">
             {fileError}
@@ -162,7 +319,7 @@ export function EvidenceUploader({ incidentId, evidence }: { incidentId: string;
         {queue.length > 0 && (
           <ul className="flex flex-col gap-2" aria-label="Uploads in progress">
             {queue.map((it) => (
-              <li key={it.key} className="rounded-control border border-border bg-bg p-3">
+              <li key={it.key} className="glass rounded-card p-3">
                 <div className="flex items-center justify-between gap-2">
                   <span className="truncate text-sm text-text">{it.file.name}</span>
                   <span className="font-mono text-xs text-text-muted">{formatBytes(it.file.size)}</span>
@@ -176,7 +333,7 @@ export function EvidenceUploader({ incidentId, evidence }: { incidentId: string;
                     aria-valuenow={it.progress}
                     className="mt-2 h-1.5 overflow-hidden rounded-control bg-surface-2"
                   >
-                    <div className="h-full bg-accent transition-[width] duration-150 ease-out" style={{ width: `${it.progress}%` }} />
+                    <div className="progress-fill h-full rounded-control transition-[width] duration-150 ease-out" style={{ width: `${it.progress}%` }} />
                   </div>
                 ) : (
                   <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -218,12 +375,13 @@ export function EvidenceUploader({ incidentId, evidence }: { incidentId: string;
         </SectionTitle>
         {evidence.length === 0 ? (
           <EmptyState icon={<Paperclip aria-hidden className="size-6" strokeWidth={1.75} />} title="No evidence yet">
-            Screenshots of provider messages, emails about a SIM change, or a short note about what you saw all help.
+            Screenshots of provider messages, chats, emails about a SIM change, or a short note about what you saw all
+            help.
           </EmptyState>
         ) : (
           <ul className="flex flex-col gap-3">
             {evidence.map((e) => (
-              <li key={e.id} className="rounded-card border border-border bg-surface p-4">
+              <li key={e.id} className="surface-card lift rounded-card p-4">
                 <div className="flex items-start gap-3">
                   {e.file_name ? (
                     e.mime_type?.startsWith("image/") ? (
