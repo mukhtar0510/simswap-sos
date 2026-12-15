@@ -4,12 +4,15 @@ import { cn } from "@/lib/utils";
 export function SiteFooter({ className }: { className?: string }) {
   return (
     <footer className={cn("border-t border-border/80 px-4 py-8 text-center text-xs text-text-muted", className)}>
-      <nav aria-label="Legal" className="mb-2 flex justify-center gap-5">
+      <nav aria-label="Footer" className="mb-2 flex flex-wrap justify-center gap-x-5 gap-y-1">
         <Link href="/privacy" className="inline-flex min-h-11 items-center text-accent-strong underline-offset-2 hover:underline">
           Privacy Policy
         </Link>
         <Link href="/terms" className="inline-flex min-h-11 items-center text-accent-strong underline-offset-2 hover:underline">
           Terms of Use
+        </Link>
+        <Link href="/office/login" className="inline-flex min-h-11 items-center text-accent-strong underline-offset-2 hover:underline">
+          SIM office staff sign in
         </Link>
       </nav>
       <p className="mx-auto max-w-prose leading-5">
