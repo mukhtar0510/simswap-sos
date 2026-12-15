@@ -12,10 +12,10 @@ import { cn } from "@/lib/utils";
 import { ACTION_STATUSES, type ActionStatus, type RecoveryAction } from "@/types/domain";
 
 const priorityCls: Record<RecoveryAction["priority"], string> = {
-  urgent: "border-danger-500/50 bg-danger-950 text-danger-500",
-  high: "border-warning-400/50 bg-warning-950 text-warning-400",
-  normal: "border-ink-600 text-ink-200",
-  low: "border-ink-600 text-ink-300",
+  urgent: "border-danger-border bg-danger-soft text-danger",
+  high: "border-warning-border bg-warning-soft text-warning",
+  normal: "border-border-strong text-text",
+  low: "border-border-strong text-text-muted",
 };
 
 export function RecoveryActionCard({
@@ -34,8 +34,8 @@ export function RecoveryActionCard({
   return (
     <li
       className={cn(
-        "rounded-card border bg-ink-850 p-4 sm:p-5",
-        done ? "border-success-400/40" : action.priority === "urgent" ? "border-danger-500/50" : "border-ink-700",
+        "rounded-card border bg-surface p-4 sm:p-5",
+        done ? "border-success-border" : action.priority === "urgent" ? "border-danger-border" : "border-border",
       )}
     >
       <div className="flex flex-wrap items-center gap-2">
@@ -49,7 +49,7 @@ export function RecoveryActionCard({
           {priorityLabels[action.priority]}
         </span>
         {done && (
-          <span className="inline-flex items-center gap-1 text-xs font-medium text-success-400">
+          <span className="inline-flex items-center gap-1 text-xs font-medium text-success">
             <CircleCheck aria-hidden className="size-3.5" strokeWidth={1.75} />
             Completed
           </span>
@@ -57,16 +57,16 @@ export function RecoveryActionCard({
         {!action.source && <ProvenanceTag provenance="ai_suggestion" />}
       </div>
 
-      <h3 className={cn("mt-2 text-base font-semibold", done ? "text-ink-300" : "text-ink-50")}>{action.title}</h3>
-      <p className="mt-1 text-sm text-ink-200">
-        <span className="font-medium text-ink-100">Why it matters: </span>
+      <h3 className={cn("mt-2 text-base font-semibold", done ? "text-text-muted" : "text-text")}>{action.title}</h3>
+      <p className="mt-1 text-sm text-text">
+        <span className="font-medium text-text">Why it matters: </span>
         {action.why_it_matters}
       </p>
 
       {action.prepare.length > 0 && (
         <div className="mt-3">
-          <p className="text-sm font-medium text-ink-100">Have ready</p>
-          <ul className="mt-1 list-disc pl-5 text-sm text-ink-200">
+          <p className="text-sm font-medium text-text">Have ready</p>
+          <ul className="mt-1 list-disc pl-5 text-sm text-text">
             {action.prepare.map((p) => (
               <li key={p}>{p}</li>
             ))}
@@ -78,7 +78,7 @@ export function RecoveryActionCard({
         {action.source ? (
           <SourceCitation citation={action.source} compact />
         ) : (
-          <p className="text-xs text-ink-300">{NO_SOURCE_LABEL}</p>
+          <p className="text-xs text-text-muted">{NO_SOURCE_LABEL}</p>
         )}
       </div>
 

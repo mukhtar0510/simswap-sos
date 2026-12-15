@@ -18,15 +18,15 @@ import { INCIDENT_STATUSES, type ExtractedFact, type IncidentDetail, type Incide
 function SummaryList({ title, items, empty }: { title: string; items: string[]; empty: string }) {
   return (
     <div>
-      <h4 className="text-sm font-medium text-ink-100">{title}</h4>
+      <h4 className="text-sm font-medium text-text">{title}</h4>
       {items.length ? (
-        <ul className="mt-1 list-disc pl-5 text-sm text-ink-200">
+        <ul className="mt-1 list-disc pl-5 text-sm text-text">
           {items.map((t) => (
             <li key={t}>{t}</li>
           ))}
         </ul>
       ) : (
-        <p className="mt-1 text-sm text-ink-400">{empty}</p>
+        <p className="mt-1 text-sm text-text-subtle">{empty}</p>
       )}
     </div>
   );
@@ -45,17 +45,17 @@ function FactRow({ fact, incidentId, evidenceName }: { fact: ExtractedFact; inci
   }[fact.review_state];
 
   return (
-    <li className="rounded-card border border-ink-700 bg-ink-850 p-4">
+    <li className="rounded-card border border-border bg-surface p-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h4 className="text-sm font-medium text-ink-300">{factFieldLabel(fact.field)}</h4>
+        <h4 className="text-sm font-medium text-text-muted">{factFieldLabel(fact.field)}</h4>
         <ProvenanceTag provenance={fact.review_state === "pending" ? "extracted" : "reported"} />
         <ConfidenceTag confidence={fact.confidence} />
       </div>
-      <p className={`mt-1 break-words text-base ${fact.review_state === "rejected" ? "text-ink-400 line-through" : "text-ink-50"}`}>
+      <p className={`mt-1 break-words text-base ${fact.review_state === "rejected" ? "text-text-subtle line-through" : "text-text"}`}>
         {shown}
       </p>
-      {fact.review_state === "corrected" && <p className="text-xs text-ink-400">Originally read as: {fact.value}</p>}
-      <p className="mt-1 text-xs text-ink-300">
+      {fact.review_state === "corrected" && <p className="text-xs text-text-subtle">Originally read as: {fact.value}</p>}
+      <p className="mt-1 text-xs text-text-muted">
         {evidenceName ? `From evidence: ${evidenceName}` : "No evidence linked"} · {stateText}
       </p>
 
@@ -151,7 +151,7 @@ export function OverviewTab({ detail }: { detail: IncidentDetail }) {
           <Card className="flex flex-col gap-4">
             <div className="flex flex-wrap items-center gap-2">
               <ProvenanceTag provenance="ai_suggestion" />
-              <span className="font-mono text-xs text-ink-400">
+              <span className="font-mono text-xs text-text-subtle">
                 {s.model ?? "model unknown"} · {formatDateTime(s.generated_at)}
               </span>
             </div>
@@ -163,18 +163,18 @@ export function OverviewTab({ detail }: { detail: IncidentDetail }) {
               <SummaryList title="Missing" items={s.missing} empty="Nothing obvious is missing." />
             </div>
             {s.warnings.length > 0 && (
-              <ul className="flex flex-col gap-1 rounded-control border border-warning-400/40 bg-warning-950 p-3 text-sm text-warning-400">
+              <ul className="flex flex-col gap-1 rounded-control border border-warning-border bg-warning-soft p-3 text-sm text-warning">
                 {s.warnings.map((w) => (
                   <li key={w}>{w}</li>
                 ))}
               </ul>
             )}
-            <p className="text-xs text-ink-300">{AI_NOTICE}</p>
+            <p className="text-xs text-text-muted">{AI_NOTICE}</p>
           </Card>
         ) : (
           !failed && (
             <Card>
-              <p className="text-sm text-ink-200">
+              <p className="text-sm text-text">
                 No summary yet. Running analysis reads your evidence, lists details for you to review, and summarizes what
                 is reported, what is uncertain and what is missing. It does not confirm a SIM replacement.
               </p>
@@ -188,13 +188,13 @@ export function OverviewTab({ detail }: { detail: IncidentDetail }) {
           <span id="facts">Extracted details to review ({facts.length})</span>
         </SectionTitle>
         {facts.length === 0 ? (
-          <p className="text-sm text-ink-300">
+          <p className="text-sm text-text-muted">
             Nothing extracted yet. After you add evidence and run analysis, details such as dates and reference numbers
             appear here for you to accept, correct or reject.
           </p>
         ) : (
           <>
-            <p className="mb-3 text-sm text-ink-300">
+            <p className="mb-3 text-sm text-text-muted">
               These were read from your evidence and may be wrong. Nothing is used until you accept or correct it.
             </p>
             <ul className="flex flex-col gap-3">
@@ -224,7 +224,7 @@ export function OverviewTab({ detail }: { detail: IncidentDetail }) {
             <span id="st">Case status</span>
           </SectionTitle>
           <Card className="flex flex-col gap-3">
-            <p className="text-sm text-ink-300">
+            <p className="text-sm text-text-muted">
               You decide the status of your own case. For example, mark it as waiting once you have contacted your provider.
             </p>
             <Field label="Change status to" className="sm:w-72">

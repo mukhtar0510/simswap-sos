@@ -4,10 +4,10 @@ import { cn } from "@/lib/utils";
 type Variant = "primary" | "secondary" | "ghost" | "danger";
 
 const variants: Record<Variant, string> = {
-  primary: "bg-signal-500 text-ink-950 hover:bg-signal-400 border border-transparent",
-  secondary: "bg-ink-800 text-ink-100 hover:bg-ink-700 border border-ink-600",
-  ghost: "bg-transparent text-ink-200 hover:bg-ink-800 border border-transparent",
-  danger: "bg-transparent text-danger-500 hover:bg-danger-950 border border-danger-500",
+  primary: "bg-primary text-on-primary hover:bg-primary-hover border border-transparent",
+  secondary: "bg-bg text-text hover:bg-surface-2 border border-border-strong",
+  ghost: "bg-transparent text-text hover:bg-surface-2 border border-transparent",
+  danger: "bg-bg text-danger hover:bg-danger-soft border border-danger",
 };
 
 export function buttonClasses(variant: Variant = "secondary", extra?: string) {

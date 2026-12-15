@@ -1,138 +1,197 @@
-# Handoff: finishing SIMSwap SOS
+# Handoff: taking SIMSwap SOS live
 
 For: @Highbee007
 From: mukhtar0510
+Last updated: 2026-12-15
 
-This file is your work list. The frontend and the core backend are written and build cleanly. What's left is connecting real services (Supabase, Gemini, Vercel), testing against them, and closing the security items below. Work top to bottom; each section says what "done" means.
+The app code is done: the light theme, sign-up with email confirmation, password reset, account settings, account deletion, the incident workflow, the API, security hardening and the Gemini adapter. What's left is connecting the real services and checking everything against them. **You own Supabase, the Gemini key setup, and the Vercel deployment.** Work through this file top to bottom. Each section ends with what "done" means.
+
+Nothing below has been run against a live Supabase project or the real Gemini model yet, so expect to fix small things as you go. Put each fix in its own PR.
 
 ---
 
-## 0. Where things stand
-
-**Works now (verified in the browser, demo mode, no `.env.local`):**
-landing → "Continue with demo data" → dashboard → new incident form → case workspace → run analysis → review facts → evidence → identity map → generate recovery checklist → change step status (persists after reload) → generate and edit a complaint draft → sources → settings.
-
-Demo mode runs entirely in the browser on fictional data (`src/lib/api/mock.ts`, stored in localStorage). It switches on automatically when Supabase env vars are missing, or when `NEXT_PUBLIC_DEMO_MODE=true`.
-
-**Written but never run against real services:**
-- `supabase/migrations/20260101000000_init.sql` (tables, RLS, storage bucket + policies)
-- every route in `src/app/api/**`
-- the Gemini adapter `src/lib/ai/gemini.ts` (the mock in `src/lib/ai/mock.ts` is used until `GEMINI_API_KEY` and `GEMINI_MODEL` are both set)
-- real sign-in / sign-up (`src/components/AuthForm.tsx`)
-
-**Checks that pass today:** `npx tsc --noEmit`, `npm run lint`, `npm run build`, `node --experimental-strip-types scripts/selfcheck.mjs`.
-
-## 1. Get running locally
+## 0. Before you start
 
 ```bash
-git clone https://github.com/mukhtar0510/simswap-sos.git
-cd simswap-sos
-npm install
-cp .env.example .env.local   # leave it empty to start in demo mode
-npm run dev                  # http://localhost:3000
+git checkout main
+git pull
+npm ci            # use npm 11+ (node 22+). An older npm rewrites package-lock.json
+npm run dev       # http://localhost:3000, demo mode while .env.local is empty
 ```
 
-Read `AGENTS.md`: this is **Next.js 16**. Middleware is `src/proxy.ts`, route `params` are Promises, and `cacheComponents` is on, so anything that reads runtime data (`useSearchParams`, `usePathname`, cookies) has to sit inside `<Suspense>`. The docs for the installed version are in `node_modules/next/dist/docs/`.
+Your `backend` branch (lockfile update) is merged into `main`. Branch from `main` for new work: `feat/<name>` or `fix/<name>`.
 
-## 2. Supabase (you own this)
+Read `AGENTS.md`: this is **Next.js 16**. Middleware is `src/proxy.ts`, route `params` are Promises, and `cacheComponents` is on, so anything that reads runtime data (`useSearchParams`, `usePathname`, cookies) has to be inside `<Suspense>`. The docs for this exact version are in `node_modules/next/dist/docs/`.
 
-1. Create a Supabase project (region close to Nigeria, e.g. a European region). Invite mukhtar0510 with the minimum role.
-2. Apply the schema. Either paste `supabase/migrations/20260101000000_init.sql` into the SQL editor, or with the CLI:
-   ```bash
-   npx supabase link --project-ref <ref>
-   npx supabase db push
-   ```
-   Then run `supabase/seed.sql` (placeholder knowledge sources only).
-3. Auth: enable email + password. Keep **Confirm email ON**. Set Site URL and redirect URLs to localhost and the Vercel domain.
-4. Check the `evidence` storage bucket exists and is **private**.
-5. Put the values in `.env.local`:
-   ```
-   NEXT_PUBLIC_SUPABASE_URL=...
-   NEXT_PUBLIC_SUPABASE_ANON_KEY=...
-   SUPABASE_SERVICE_ROLE_KEY=...      # server only, never NEXT_PUBLIC_
-   NEXT_PUBLIC_DEMO_MODE=false
-   ```
-6. Run the Supabase Security Advisor and fix anything it flags.
+Run these before every PR:
 
-**Done when:** you can sign up, sign in, create an incident, upload evidence, and reload to see it all, with real data in the tables.
+```bash
+npm run lint
+npx tsc --noEmit
+npm run build
+node --experimental-strip-types scripts/selfcheck.mjs
+```
 
-## 3. Gemini (mukhtar0510 will send you the key privately)
+## 1. Supabase project
 
-- Put it in `.env.local` and in Vercel as `GEMINI_API_KEY`. Never commit it, never paste it in an issue or PR, never give it a `NEXT_PUBLIC_` name.
-- Set `GEMINI_MODEL` to a current Gemini Flash model. Check the current model list in Google's docs; don't trust old names.
-- Test in this order and fix `src/lib/ai/gemini.ts` where it breaks:
-  1. `POST /api/incidents/:id/analyze` with a text note only.
-  2. With a PNG screenshot (fictional), then a PDF. These go as `inlineData`.
-  3. Structured output: the adapter sends Zod-derived JSON Schema via `responseJsonSchema`. If the model rejects nullable `anyOf` fields, simplify the schema in `src/lib/ai/schemas.ts`, but keep the Zod validation of the reply.
-  4. Timeout and retry: set a tiny timeout and confirm the case goes to `failed_analysis` and that "Run analysis again" recovers it.
-- Check the key's data-use terms. Victims upload screenshots that may contain OTPs or bank alerts, so use a paid tier whose terms exclude training use, and set a budget alert on the key.
+1. Create a project at supabase.com. Pick a region close to Nigeria (for example Frankfurt or London). Save the database password in a password manager.
+2. Invite mukhtar0510 to the organization with the lowest role that works (Developer).
+3. **Settings → API**: copy the Project URL, the `anon` public key and the `service_role` key. The service-role key bypasses all security rules. It goes only in `.env.local` and Vercel, never in the browser, a commit, an issue or a chat.
 
-**Done when:** analysis, recovery plan and complaint draft all work with the real model, and bad output shows the error/retry state instead of crashing.
+**Done when:** you have the three values stored safely.
 
-## 4. Deploy on Vercel (you own this)
+## 2. Database
 
-1. Import `mukhtar0510/simswap-sos` in Vercel. Framework: Next.js.
-2. Add the env vars from section 2 and 3 for Production and Preview.
-3. Leave `NEXT_PUBLIC_DEMO_MODE` unset or `false` in production. If you want a public demo, deploy a separate Vercel project with it set to `true`.
-4. Add the Vercel domain to Supabase Auth redirect URLs.
-5. Vercel limits function request bodies to **4.5 MB**, but the app accepts 10 MB uploads. Either lower the limit to 4 MB in `src/app/api/incidents/[id]/evidence/route.ts`, `src/lib/api/mock.ts` and the uploader copy, or do item S1 below (direct signed uploads), which removes the limit.
+Apply the three migrations **in order**, then the seed. You've probably already applied the first two; `db push` only applies what's missing.
 
-**Done when:** the production URL runs the full journey with a real account.
+Using the CLI (from the repo root):
 
-## 5. Security work (from the security review)
+```bash
+npx supabase login
+npx supabase link --project-ref <your-project-ref>
+npx supabase db push          # applies supabase/migrations/* in order
+```
 
-The review found nothing critical or high. These are the open items, in order:
+Or paste each file into **SQL Editor** and run it:
+1. `supabase/migrations/20260101000000_init.sql` creates tables, RLS, the private `evidence` bucket and the profile trigger.
+2. `supabase/migrations/20260101000001_grant_data_api_access.sql` (yours) grants the API roles table access, which new Supabase projects no longer do by default.
+3. `supabase/migrations/20261215000000_harden.sql` removes direct write access for signed-in users, so every write goes through the API with the service role. It narrows your grants back to read-only for signed-in users and grants the service role explicitly (new projects don't grant it by default either; without this every write fails). It adds ownership triggers, the database rate limiter (`rate_limits` and `hit_rate_limit`), and the 4 MB bucket limit.
+4. `supabase/seed.sql` adds **placeholder** knowledge sources (see section 7).
 
-- **S1 (medium): uploads and child-table writes can skip the API.** A signed-in user can call Supabase directly with the anon key and write to their own storage folder and their own rows. That skips the magic-byte check, the credential check and `canTransition`, and lets them fake provenance like `official_source`. It only affects their own data, but the labels shown in the UI can't be trusted. Fix:
-  - drop the `authenticated` insert/update policies on `storage.objects` for the `evidence` bucket, and upload from the server (`createSignedUploadUrl` for an exact path, or the service-role client after `getOwnedIncident`);
-  - `revoke insert, update` on the child tables (and on `incidents.status` and `incidents.summary`) from `authenticated`, and write those from the server with the service role after the ownership check. Only `src/lib/supabase/admin.ts` may create that client;
-  - in `analyze`, re-check the downloaded bytes against `mime_type`.
-- **S2 (medium): rate limiting is in memory per instance** (`src/lib/server/rate-limit.ts`). On Vercel this barely limits anything. Move it to Upstash Ratelimit or a Postgres counter, and add a per-user daily AI quota.
-- **S3 (medium): add a Content-Security-Policy** in `next.config.ts` once you know the Supabase URL. The other security headers are already set. Start with `default-src 'self'; connect-src 'self' https://<project>.supabase.co; img-src 'self' data: blob: https://<project>.supabase.co; frame-ancestors 'none'; object-src 'none'; base-uri 'self'`, then check nothing breaks.
-- **S4 (low):** `src/lib/server/respond.ts` passes a request with no `Origin` header and trusts `x-forwarded-host`. Require `Origin` on POST/PATCH/DELETE and compare it to an `APP_ORIGIN` env var.
-- **S5 (low):** users can insert their own `audit_events` rows. Revoke insert from `authenticated` and write audit rows server-side.
-- **S6 (low):** knowledge search in `src/app/api/knowledge/sources/route.ts` builds an `.or()` string. Also strip `" . : *`, or use two `.ilike()` calls.
-- **S7:** `DELETE /api/account/data` deletes incidents and files but keeps the auth user and audit rows. Either add full account deletion (service role) or say so in the settings copy.
+If the harden migration fails on the `storage.objects` policy drops or on `revoke execute`, run that part in the SQL Editor, which runs as the `postgres` role.
 
-**Test plan with a live project (two test accounts, A and B):**
-1. As A, try to read, update and delete B's incidents, evidence, facts, actions and complaints through the API **and** directly through Supabase with A's token. Everything must fail or return nothing.
-2. As A, try to list, download, sign and delete files under B's storage folder. All must fail.
-3. Confirm `getPublicUrl` on the evidence bucket doesn't serve files.
-4. After S1, confirm A can no longer upload directly to their own folder or set `provenance='official_source'`.
-5. Confirm `sb-*` cookies are `Secure` and `SameSite=Lax` in production.
+Then check:
+- **Storage**: the `evidence` bucket exists, is **Private**, and has a 4 MB limit.
+- **Advisors → Security Advisor**: no errors. Fix or explain any warnings in a PR.
 
-## 6. Official sources (both of us, but please start it)
+**Done when:** all tables exist, RLS is on everywhere, and the Security Advisor is clean.
 
-`supabase/seed.sql` and the demo data contain **placeholder** sources only, marked `needs_review`. Before any demo that shows guidance as official:
-- find the current NCC consumer complaint process and the SIM replacement guidance, and each major provider's official SIM support page;
-- copy the relevant passage into `knowledge_chunks`, set the real URL, `published_at`, `last_checked_at`, and `source_status = 'current'`;
-- don't add deadlines, response times or phone numbers unless the official page states them, and record where each came from in `docs/SOURCE_REGISTER.md` (create it).
+## 3. Auth
 
-## 7. Smaller gaps
+In **Authentication**:
 
-- No endpoint marks evidence as `reviewed`, so `extraction_status` stays `needs_review`. Add `PATCH /api/incidents/:id/evidence/:evidenceId` or set it when all its facts are reviewed.
-- There's no UI to view or download an evidence file. The signed URL route exists (`GET .../evidence/:evidenceId/url`, typed as `EvidenceUrlResponse` in `src/types/api.ts`); add a "View file" button.
-- No delete for facts, timeline events or complaint drafts.
-- The dashboard calls `getIncident` for the focus case to work out what's missing. Adding `evidence_count`, `pending_facts` and `has_complaint` to the list response would save that request.
-- Display name for real accounts is stored in Supabase user metadata. Fine for now; add `PATCH /api/profile` if you want it in `profiles`.
-- Handle 429 `Retry-After` in the UI (show "try again in N seconds").
-- `src/lib/server/audit.ts` never notices a failed insert (supabase-js returns `{ error }`, it doesn't throw). Check `error` and log it.
-- `src/app/api/incidents/[id]/actions/[actionId]/route.ts` has a branch for `incident.status === "submitted"` that can never run (`submitted → in_progress` isn't an allowed transition). Remove it or route it through `action_required`.
-- Tests: add vitest for `canTransition`, `detectSensitive`, the Zod AI schemas and `recovery-merge.ts`, and one Playwright run of the demo journey.
+1. **Providers → Email**: Enable on, **Confirm email ON**, **Secure email change ON**, minimum password length **10**.
+2. **URL Configuration**:
+   - Site URL: your production URL, e.g. `https://simswap-sos.vercel.app`. The email links are built from this value.
+   - Redirect URLs (add all of these):
+     ```
+     http://localhost:3000/auth/confirm
+     http://localhost:3000/auth/callback
+     https://<prod-domain>/auth/confirm
+     https://<prod-domain>/auth/callback
+     https://*-<your-vercel-team>.vercel.app/auth/confirm
+     https://*-<your-vercel-team>.vercel.app/auth/callback
+     ```
+3. **Emails → Templates**: paste the HTML from `supabase/templates/` into these templates, with the subjects listed in `supabase/config.toml`:
+   - `confirm-signup.html` → Confirm signup
+   - `reset-password.html` → Reset password
+   - `change-email.html` → Change email address
 
-## 8. How we work
+   They use the `token_hash` link format that `/auth/confirm` expects. The default Supabase templates **will not work** with this app.
+   With secure email change on, Supabase emails both the old and new address, and the second email uses `{{ .TokenHashNew }}`. That case isn't templated yet. Test it and fix the template if needed.
+4. **SMTP Settings**: set up custom SMTP. The built-in sender only allows a few emails an hour and isn't meant for production. Resend works well: verify a domain you control, create an SMTP key, and set the sender to something like `SIMSwap SOS <no-reply@yourdomain>`.
+5. **Rate Limits** and **Attack Protection**: keep the defaults, and turn on CAPTCHA (hCaptcha or Turnstile) before a public launch. The sign-up form will need the captcha widget added when you do; that's a small follow-up PR.
 
-- Branch from `main`: `feat/<short-name>` or `fix/<short-name>`. One focused PR per item; the other person reviews.
-- Before every PR: `npm run lint`, `npx tsc --noEmit`, `npm run build`.
-- Don't change `src/types/domain.ts` or `src/types/api.ts` without telling the other person; both sides depend on them.
+**Done when:** locally, with `.env.local` filled in (section 5), you can sign up, get the confirmation email, click it and land on `/dashboard`. "Forgot password" sends an email that opens `/reset-password`, and the new password works.
+
+## 4. Gemini
+
+mukhtar0510 will send you the API key privately.
+
+- Put it in `.env.local` and in Vercel as `GEMINI_API_KEY`. Never commit it, never give it a `NEXT_PUBLIC_` name, never paste it in an issue or PR.
+- Set `GEMINI_MODEL` to a current Gemini Flash model from Google's model list. Don't copy an old model name from a blog post.
+- Without both values the app uses the built-in mock AI, which is handy for testing everything else first.
+- In Google AI Studio or Cloud Console, set a **budget alert** on the key. Use a paid tier whose terms exclude using prompts for training: victims upload screenshots that can contain bank alerts or codes.
+- App-side limits are in `LIMITS` in `src/lib/server/rate-limit.ts`. That includes 50 AI-backed requests per user per day.
+
+Test in this order and fix `src/lib/ai/gemini.ts` where it breaks:
+1. Run analysis on a case with only a text note.
+2. Add a fictional PNG screenshot, then a PDF. These are sent as `inlineData`.
+3. Structured output: the adapter sends a JSON Schema built from Zod via `responseJsonSchema`. If the model rejects nullable `anyOf` fields, simplify `src/lib/ai/schemas.ts`, but keep the Zod check on the reply.
+4. Lower `AI_TIMEOUT_MS` in `src/lib/ai/config.ts` to something tiny and confirm the case goes to "Analysis failed" and "Run analysis again" recovers it. Put the value back afterwards.
+
+**Done when:** analysis, recovery checklist and complaint draft all work with the real model, and a bad reply shows the retry state instead of an error page.
+
+## 5. Environment variables
+
+`.env.local` for local work, and the same names in **Vercel → Project → Settings → Environment Variables** (Production and Preview):
+
+| Name | Where it's used | Value |
+|---|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | browser + server | Project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | browser + server | `anon` key |
+| `SUPABASE_SERVICE_ROLE_KEY` | **server only** | `service_role` key. Every write needs it; without it writes return 503 |
+| `GEMINI_API_KEY` | **server only** | from mukhtar0510 |
+| `GEMINI_MODEL` | server only | a current Gemini Flash model |
+| `APP_ORIGIN` | server only | `https://<prod-domain>` (comma-separate extra domains). Mutating API calls from any other origin are refused |
+| `NEXT_PUBLIC_DEMO_MODE` | browser + server | `false` |
+| `ALLOW_DEMO_IN_PRODUCTION` | server only | `false` (see section 8) |
+
+The Content-Security-Policy in `next.config.ts` is built from `NEXT_PUBLIC_SUPABASE_URL` **at build time**, so set the variables before the first build and redeploy after changing them.
+
+## 6. Deploy on Vercel
+
+1. Vercel → Add New → Project → import `mukhtar0510/simswap-sos`. mukhtar0510 may need to grant Vercel access to the repo, or transfer the Vercel project to a team you both belong to.
+2. Framework preset: Next.js. Build command and output: defaults. Node.js version: 22 or later.
+3. Add the env vars from section 5, then deploy.
+4. Copy the production URL into Supabase **Site URL** and redirect URLs (section 3), and into `APP_ORIGIN`. Redeploy.
+5. Optional custom domain: add it in Vercel → Domains, then update the Supabase URLs and `APP_ORIGIN` to match.
+6. Open the browser console on the live site and check for CSP violations. `script-src` still allows `'unsafe-inline'`; moving to nonces is a later task (TODO in `next.config.ts`).
+
+**Done when:** the production URL works end to end with a real account: sign up → confirm email → create incident → upload evidence → analysis → checklist → complaint draft → change password → delete account.
+
+## 7. Official sources (needed before showing guidance as "official")
+
+`supabase/seed.sql` and the demo data only have **placeholder** sources marked "Needs review". Before any public demo:
+- find the current NCC consumer complaint process, NCC guidance on SIM replacement, and each major provider's official SIM support page;
+- add each as a `knowledge_sources` row with its real URL, `published_at` and `last_checked_at`, and copy the relevant passages into `knowledge_chunks`; set `source_status = 'current'` only after checking the live page;
+- don't add deadlines, response times or phone numbers unless the official page states them;
+- record each source and the date you checked it in `docs/SOURCE_REGISTER.md` (create it).
+
+## 8. Demo mode
+
+Demo mode runs the whole UI on fictional data kept in the browser, with no login. It's on when Supabase variables are missing or `NEXT_PUBLIC_DEMO_MODE=true`.
+- In production it is **blocked** unless `ALLOW_DEMO_IN_PRODUCTION=true`.
+- For a pitch, make a **separate** Vercel project from the same repo with `NEXT_PUBLIC_DEMO_MODE=true` and `ALLOW_DEMO_IN_PRODUCTION=true`, and no Supabase keys. Never turn it on in the real production project.
+
+## 9. Security test plan (live project, two test accounts A and B)
+
+1. As A, through the API **and** directly through Supabase with A's token: try to read, update and delete B's incidents, evidence, facts, actions and complaints. Everything must fail or return nothing.
+2. As A directly through Supabase: try to insert or update any row, including A's own (for example `incidents.status`, or `incident_events.provenance = 'official_source'`). The only thing allowed is updating A's own incident fields like `user_description`. Everything else must be refused.
+3. As A: try to upload to, list, download or delete files in B's storage folder, and to upload directly into A's own folder. All must fail. Uploads only work through the app.
+4. `getPublicUrl` on the `evidence` bucket must not serve files.
+5. Send POST/PATCH/DELETE to the API from another origin and with no `Origin` header. Expect 403.
+6. Upload a 5 MB image and expect a clear "maximum 4 MB" message.
+7. Hit "Run analysis" repeatedly and expect a "try again in N seconds" message.
+8. Delete account: the user disappears from Authentication → Users, the files are gone from storage, and a minimal `account_deleted` audit row remains.
+9. In production, the `sb-*` cookies are `Secure` and `SameSite=Lax`.
+
+## 10. Decisions you two need to make
+
+- **Audit retention.** Minimal audit rows (user id, event name, time) are kept after account deletion. Choose a period, fill in `[RETENTION_PERIOD - OWNER TO DECIDE]` in `docs/SECURITY_AND_PRIVACY.md`, and add a scheduled cleanup (Supabase cron) to match.
+- **Legal pages.** `/privacy` and `/terms` are honest drafts marked "Draft — have this reviewed before public launch". Get them reviewed, then remove the draft note.
+- **Support contact.** Add a real support email to the footer and the legal pages.
+
+## 11. Smaller follow-ups
+
+- Evidence `extraction_status` never moves to `reviewed`. Set it once all facts from that file are reviewed, or add a PATCH route.
+- There's no "View file" button for evidence yet. The signed-URL route exists: `GET /api/incidents/:id/evidence/:evidenceId/url`.
+- No delete for individual facts, timeline events or complaint drafts.
+- Users can still edit the eight allowed incident fields directly through Supabase, which skips the server's credential check. Database constraints still apply. Move those updates fully server-side if this matters.
+- Tests: add vitest for `canTransition`, `detectSensitive`, the Zod AI schemas and `src/lib/incidents/recovery-merge.ts`, plus one Playwright run of the sign-up → incident → complaint journey.
+- Error monitoring: add Sentry or Vercel's built-in logs and alerts before launch.
+
+## 12. Ground rules
+
 - Never commit `.env.local`, keys, or real personal data. Demo data stays fictional.
-- Keep product claims honest: the app never detects, reverses or blocks a SIM swap, never secures accounts, and never submits complaints. See Appendix A of `docs/MASTER_PLAN.md`.
+- Don't change `src/types/domain.ts` or `src/types/api.ts` without telling the other person; both sides depend on them.
+- Keep product claims honest: the app never detects, reverses or blocks a SIM swap, never secures accounts, and never submits complaints for the user (`docs/MASTER_PLAN.md`, Appendix A).
 
 ## Reference
 
-- `docs/MASTER_PLAN.md`: product plan
-- `docs/API_CONTRACT.md`: every route with sample JSON
-- `docs/DATABASE_SCHEMA.md`: tables and RLS
+- `docs/API_CONTRACT.md`: every route, sample JSON, errors, limits
+- `docs/DATABASE_SCHEMA.md`: tables, grants, RLS, triggers
+- `docs/SECURITY_AND_PRIVACY.md`: controls, retention, what's still open
 - `docs/AI_BEHAVIOUR.md`: prompts, schemas, fallbacks
-- `docs/SECURITY_AND_PRIVACY.md`: controls and retention
-- `docs/DESIGN.md`: design tokens and rules
+- `docs/DESIGN.md`: colours, tokens and UI rules
+- `docs/MASTER_PLAN.md`: the product plan

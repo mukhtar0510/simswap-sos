@@ -1,0 +1,68 @@
+# Supabase CLI configuration (local dev: `npx supabase start`; link a hosted project with `npx supabase link`).
+# IMPORTANT: `supabase config push` / `db push` do not set the hosted Auth Site URL and redirect URLs
+# for you unless you push config; check the dashboard (Authentication > URL Configuration) too.
+project_id = "simswap-sos"   # placeholder: any local name; the hosted project is chosen with `supabase link --project-ref`
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+major_version = 17
+
+[db.migrations]
+enabled = true
+
+[db.seed]
+enabled = true
+sql_paths = ["./seed.sql"]
+
+[storage]
+enabled = true
+file_size_limit = "4MiB"
+
+[auth]
+enabled = true
+# Local value. For production set the Vercel/production URL in the dashboard (Auth > URL Configuration).
+site_url = "http://localhost:3000"
+additional_redirect_urls = [
+  "http://localhost:3000/auth/confirm",
+  "http://localhost:3000/auth/callback",
+  "http://127.0.0.1:3000/auth/confirm",
+  "http://127.0.0.1:3000/auth/callback",
+]
+jwt_expiry = 3600
+enable_refresh_token_rotation = true
+refresh_token_reuse_interval = 10
+enable_signup = true
+enable_anonymous_sign_ins = false
+minimum_password_length = 10
+
+[auth.email]
+enable_signup = true
+double_confirm_changes = true
+enable_confirmations = true
+secure_password_change = true
+max_frequency = "60s"
+otp_length = 6
+otp_expiry = 3600
+
+[auth.email.template.confirmation]
+subject = "Confirm your SIMSwap SOS account"
+content_path = "./supabase/templates/confirm-signup.html"
+
+[auth.email.template.recovery]
+subject = "Reset your SIMSwap SOS password"
+content_path = "./supabase/templates/reset-password.html"
+
+[auth.email.template.email_change]
+subject = "Confirm your new email for SIMSwap SOS"
+content_path = "./supabase/templates/change-email.html"
+
+[auth.rate_limit]
+email_sent = 4
+sign_in_sign_ups = 30

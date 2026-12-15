@@ -101,3 +101,13 @@ export const updateComplaintSchema = z
   .refine((v) => Object.keys(v).length > 0, { message: "no fields to update" });
 
 export const knowledgeQuerySchema = z.object({ q: z.string().trim().max(200).optional() });
+
+export const updateProfileSchema = z
+  .object({
+    display_name: safeText(80)
+      .nullable()
+      .transform((v) => (v ? v : null)),
+  })
+  .strict();
+
+export const deleteAccountSchema = z.object({ confirm: z.literal("DELETE") }).strict();

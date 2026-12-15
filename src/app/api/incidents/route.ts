@@ -1,15 +1,16 @@
 import type { IncidentListItem } from "@/types/api";
 import type { Incident } from "@/types/domain";
 import { audit } from "@/lib/server/audit";
+import { serviceDb } from "@/lib/server/db";
 import { requireUser } from "@/lib/server/auth";
 import { COLS, parseJson } from "@/lib/server/incidents";
 import { ok, withErrors } from "@/lib/server/respond";
 import { createIncidentSchema } from "@/lib/validation/api";
 
 export const POST = withErrors(async (request) => {
-  const { supabase, user } = await requireUser();
+  const { user } = await requireUser();
   const body = await parseJson(request, createIncidentSchema);
-  const { data, error } = await supabase
+  const { data, error } = await serviceDb()
     .from("incidents")
     .insert({
       ...body,
@@ -22,13 +23,13 @@ export const POST = withErrors(async (request) => {
     .single();
   if (error) throw error;
   const incident = data as unknown as Incident;
-  await audit(supabase, user.id, "incident_created", incident.id, { incident_type: incident.incident_type });
+  await audit(user.id, "incident_created", incident.id, { incident_type: incident.incident_type });
   return ok(incident, 201);
 });
 
 export const GET = withErrors(async () => {
   const { supabase, user } = await requireUser();
-  const { data, error } = await supabase
+  const { data, error } = await serviceDb()
     .from("incidents")
     .select(COLS.incident)
     .eq("user_id", user.id)

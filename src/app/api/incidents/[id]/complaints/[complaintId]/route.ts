@@ -1,5 +1,6 @@
 import type { ComplaintDraft } from "@/types/domain";
 import { audit } from "@/lib/server/audit";
+import { serviceDb } from "@/lib/server/db";
 import { requireUser } from "@/lib/server/auth";
 import { COLS, getOwnedIncident, parseId, parseJson } from "@/lib/server/incidents";
 import { ApiHttpError, ok, withErrors } from "@/lib/server/respond";
@@ -20,7 +21,7 @@ export const PATCH = withErrors(async (request, { params }: Ctx) => {
     patch.missing_fields = Array.from(new Set(found.map((m) => m.replace(/^\[MISSING:\s*|\]$/g, "").trim())));
     if (!body.review_status) patch.review_status = "draft";
   }
-  const { data, error } = await supabase
+  const { data, error } = await serviceDb()
     .from("complaint_drafts")
     .update(patch)
     .eq("id", complaintId)
@@ -30,6 +31,6 @@ export const PATCH = withErrors(async (request, { params }: Ctx) => {
     .maybeSingle();
   if (error) throw error;
   if (!data) throw new ApiHttpError("not_found", "Complaint draft not found.");
-  if (body.review_status) await audit(supabase, user.id, "complaint_review_status", incident.id, { review_status: body.review_status });
+  if (body.review_status) await audit(user.id, "complaint_review_status", incident.id, { review_status: body.review_status });
   return ok(data as unknown as ComplaintDraft);
 });

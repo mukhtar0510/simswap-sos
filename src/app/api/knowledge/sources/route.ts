@@ -30,16 +30,20 @@ export const GET = withErrors(async (request) => {
   if (cErr) throw cErr;
   const ids = [...new Set((chunks ?? []).map((c: { source_id: string }) => c.source_id))];
 
-  const like = `%${q.replace(/[%_\\,()]/g, " ").trim()}%`;
-  const [byText, byTitle] = await Promise.all([
+  // Two separate .ilike() queries (no .or() string building). Wildcards and backslashes are stripped from the term.
+  const term = q.replace(/[%_\\*"'.:,()]/g, " ").replace(/\s+/g, " ").trim();
+  const like = `%${term}%`;
+  const [byText, byTitleRes, byOrgRes] = await Promise.all([
     ids.length
       ? supabase.from("knowledge_sources").select(COLS).in("id", ids).neq("source_status", "superseded")
       : Promise.resolve({ data: [], error: null }),
-    supabase.from("knowledge_sources").select(COLS).neq("source_status", "superseded").or(`title.ilike.${like},organization.ilike.${like}`).limit(50),
+    term ? supabase.from("knowledge_sources").select(COLS).neq("source_status", "superseded").ilike("title", like).limit(50) : Promise.resolve({ data: [], error: null }),
+    term ? supabase.from("knowledge_sources").select(COLS).neq("source_status", "superseded").ilike("organization", like).limit(50) : Promise.resolve({ data: [], error: null }),
   ]);
   if (byText.error) throw byText.error;
-  if (byTitle.error) throw byTitle.error;
+  if (byTitleRes.error) throw byTitleRes.error;
+  if (byOrgRes.error) throw byOrgRes.error;
   const merged = new Map<string, KnowledgeSource>();
-  for (const s of [...(byText.data ?? []), ...(byTitle.data ?? [])] as unknown as KnowledgeSource[]) merged.set(s.id, s);
+  for (const s of [...(byText.data ?? []), ...(byTitleRes.data ?? []), ...(byOrgRes.data ?? [])] as unknown as KnowledgeSource[]) merged.set(s.id, s);
   return ok([...merged.values()]);
 });

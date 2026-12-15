@@ -13,6 +13,7 @@ import type {
   UpdateComplaintRequest,
   UpdateDependencyRequest,
   UpdateIncidentRequest,
+  UpdateProfileRequest,
 } from "@/types/api";
 
 export const qk = {
@@ -20,6 +21,7 @@ export const qk = {
   incident: (id: string) => ["incident", id] as const,
   sources: (q: string) => ["sources", q] as const,
   session: ["session"] as const,
+  profile: ["profile"] as const,
 };
 
 export function useIncidents() {
@@ -30,6 +32,23 @@ export function useIncident(id: string) {
 }
 export function useSources(q: string) {
   return useQuery({ queryKey: qk.sources(q), queryFn: () => api.listSources(q) });
+}
+
+export function useProfile() {
+  return useQuery({ queryKey: qk.profile, queryFn: api.getProfile, staleTime: 60_000 });
+}
+export function useUpdateProfile() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: UpdateProfileRequest) => api.updateProfile(body),
+    onSuccess: (profile) => {
+      qc.setQueryData(qk.profile, profile);
+      return qc.invalidateQueries({ queryKey: qk.session });
+    },
+  });
+}
+export function useDeleteAccount() {
+  return useMutation({ mutationFn: () => api.deleteAccount() });
 }
 
 function useRefresh(id: string) {

@@ -1,6 +1,7 @@
 import { audit } from "@/lib/server/audit";
+import { serviceDb } from "@/lib/server/db";
 import { requireUser } from "@/lib/server/auth";
-import { EVIDENCE_BUCKET, getOwnedIncident, parseId } from "@/lib/server/incidents";
+import { getOwnedIncident, parseId, removeStorageObjects } from "@/lib/server/incidents";
 import { ApiHttpError, ok, withErrors } from "@/lib/server/respond";
 
 type Ctx = { params: Promise<{ id: string; evidenceId: string }> };
@@ -19,26 +20,24 @@ export const DELETE = withErrors(async (_req, { params }: Ctx) => {
     .maybeSingle();
   if (error) throw error;
   if (!row) throw new ApiHttpError("not_found", "Evidence not found.");
-  if (row.storage_path) {
-    const { error: rmErr } = await supabase.storage.from(EVIDENCE_BUCKET).remove([row.storage_path]);
-    if (rmErr) throw rmErr;
-  }
+  const db = serviceDb();
+  if (row.storage_path) await removeStorageObjects([row.storage_path]);
   // Remove anything extracted from this evidence, so deleting it really removes those details.
-  const { error: factErr } = await supabase
+  const { error: factErr } = await db
     .from("extracted_facts")
     .delete()
     .eq("incident_id", incident.id)
     .eq("source_evidence_id", evidenceId);
   if (factErr) throw factErr;
-  const { error: evtErr } = await supabase
+  const { error: evtErr } = await db
     .from("incident_events")
     .delete()
     .eq("incident_id", incident.id)
     .eq("source_evidence_id", evidenceId)
     .eq("provenance", "extracted");
   if (evtErr) throw evtErr;
-  const { error: delErr } = await supabase.from("evidence").delete().eq("id", evidenceId).eq("user_id", user.id);
+  const { error: delErr } = await db.from("evidence").delete().eq("id", evidenceId).eq("incident_id", incident.id).eq("user_id", user.id);
   if (delErr) throw delErr;
-  await audit(supabase, user.id, "evidence_deleted", incident.id, {});
+  await audit(user.id, "evidence_deleted", incident.id, {});
   return ok({ id: evidenceId });
 });

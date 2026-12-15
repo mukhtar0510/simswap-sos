@@ -25,8 +25,8 @@ export function IncidentWorkspace({ incidentId }: { incidentId: string }) {
   if (isLoading) {
     return (
       <div role="status" aria-label="Loading case file" className="flex flex-col gap-4">
-        <div className="h-32 rounded-card border border-ink-700 bg-ink-850" />
-        <div className="h-64 rounded-card border border-ink-700 bg-ink-850" />
+        <div className="h-32 rounded-card border border-border bg-surface" />
+        <div className="h-64 rounded-card border border-border bg-surface" />
       </div>
     );
   }
@@ -34,7 +34,7 @@ export function IncidentWorkspace({ incidentId }: { incidentId: string }) {
     const notFound = error instanceof ApiClientError && error.code === "not_found";
     return (
       <div className="flex flex-col gap-4">
-        <Link href="/dashboard" className="inline-flex min-h-11 items-center gap-1 text-sm text-signal-400">
+        <Link href="/dashboard" className="inline-flex min-h-11 items-center gap-1 text-sm text-accent-strong">
           <ArrowLeft aria-hidden className="size-4" strokeWidth={1.75} />
           Dashboard
         </Link>
@@ -60,34 +60,34 @@ export function IncidentWorkspace({ incidentId }: { incidentId: string }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <Link href="/dashboard" className="inline-flex min-h-11 items-center gap-1 self-start text-sm text-signal-400">
+      <Link href="/dashboard" className="inline-flex min-h-11 items-center gap-1 self-start text-sm text-accent-strong">
         <ArrowLeft aria-hidden className="size-4" strokeWidth={1.75} />
         Dashboard
       </Link>
 
-      <header className="rounded-card border border-ink-700 bg-ink-850 p-4 sm:p-5">
+      <header className="rounded-card border border-border bg-surface p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="font-mono text-xs text-ink-400">CASE FILE</p>
-            <h1 className="font-mono text-xl font-medium text-ink-50">{caseId(incident.id)}</h1>
+            <p className="font-mono text-xs text-text-subtle">CASE FILE</p>
+            <h1 className="font-mono text-xl font-medium text-text">{caseId(incident.id)}</h1>
           </div>
           <IncidentStatusBadge status={incident.status} />
         </div>
         <dl className="mt-4 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
           <div>
-            <dt className="text-ink-400">Type (your choice)</dt>
-            <dd className="text-ink-100">{incidentTypeLabels[incident.incident_type]}</dd>
+            <dt className="text-text-subtle">Type (your choice)</dt>
+            <dd className="text-text">{incidentTypeLabels[incident.incident_type]}</dd>
           </div>
           <div>
-            <dt className="text-ink-400">Confirmation</dt>
-            <dd className="text-ink-100">{confirmationLabels[incident.confirmation_state]}</dd>
+            <dt className="text-text-subtle">Confirmation</dt>
+            <dd className="text-text">{confirmationLabels[incident.confirmation_state]}</dd>
           </div>
           <div>
-            <dt className="text-ink-400">Opened</dt>
-            <dd className="font-mono text-ink-100">{formatDate(incident.created_at)}</dd>
+            <dt className="text-text-subtle">Opened</dt>
+            <dd className="font-mono text-text">{formatDate(incident.created_at)}</dd>
           </div>
         </dl>
-        <p className="mt-4 border-t border-ink-700 pt-3 text-sm text-ink-300">{STATUS_NOTE}</p>
+        <p className="mt-4 border-t border-border pt-3 text-sm text-text-muted">{STATUS_NOTE}</p>
       </header>
 
       <Tabs tabs={tabs} value={tab} onChange={setTab} label="Case sections" />

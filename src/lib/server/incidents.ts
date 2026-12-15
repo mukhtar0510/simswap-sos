@@ -14,6 +14,7 @@ import type {
   RecoveryAction,
   TimelineEvent,
 } from "@/types/domain";
+import { serviceDb } from "./db";
 import { ApiHttpError } from "./respond";
 
 export const EVIDENCE_BUCKET = "evidence";
@@ -62,9 +63,12 @@ export async function getOwnedIncident(supabase: SupabaseClient, userId: string,
   return data as unknown as Incident;
 }
 
-/** Writes a status after validating the transition. All status writes go through here. */
+/**
+ * Writes a status after validating the transition. All status writes go through here (service role;
+ * `authenticated` cannot update incidents.status). Compare-and-swap on the current status so two
+ * concurrent requests cannot both win a transition. Callers must have loaded `incident` via getOwnedIncident.
+ */
 export async function setIncidentStatus(
-  supabase: SupabaseClient,
   incident: Pick<Incident, "id" | "status" | "user_id">,
   to: IncidentStatus,
 ): Promise<Incident> {
@@ -74,14 +78,16 @@ export async function setIncidentStatus(
   const patch: Record<string, unknown> = { status: to };
   if (to === "closed") patch.closed_at = new Date().toISOString();
   else if (incident.status === "closed") patch.closed_at = null;
-  const { data, error } = await supabase
+  const { data, error } = await serviceDb()
     .from("incidents")
     .update(patch)
     .eq("id", incident.id)
     .eq("user_id", incident.user_id)
+    .eq("status", incident.status)
     .select(COLS.incident)
-    .single();
+    .maybeSingle();
   if (error) throw error;
+  if (!data) throw new ApiHttpError("conflict", "This incident was changed by another request. Please reload and try again.");
   return data as unknown as Incident;
 }
 
@@ -108,43 +114,56 @@ export async function loadDetail(supabase: SupabaseClient, incident: Incident): 
   };
 }
 
-/** Removes evidence files for the given storage paths (batched). */
-export async function removeStorageObjects(supabase: SupabaseClient, paths: string[]): Promise<void> {
+/** Removes evidence files for the given storage paths (batched, service role). */
+export async function removeStorageObjects(paths: string[]): Promise<void> {
   const clean = paths.filter(Boolean);
+  const bucket = serviceDb().storage.from(EVIDENCE_BUCKET);
   for (let i = 0; i < clean.length; i += 100) {
-    const { error } = await supabase.storage.from(EVIDENCE_BUCKET).remove(clean.slice(i, i + 100));
+    const { error } = await bucket.remove(clean.slice(i, i + 100));
     if (error) throw error;
   }
 }
 
 /** Deletes incidents (children cascade) and their storage objects. Storage first so no orphan files remain on failure. */
-export async function deleteIncidents(supabase: SupabaseClient, userId: string, incidentIds: string[]): Promise<number> {
+export async function deleteIncidents(userId: string, incidentIds: string[]): Promise<number> {
   if (incidentIds.length === 0) return 0;
-  const { data: files, error: fErr } = await supabase
+  const db = serviceDb();
+  const { data: files, error: fErr } = await db
     .from("evidence")
     .select("storage_path")
     .eq("user_id", userId)
     .in("incident_id", incidentIds)
     .not("storage_path", "is", null);
   if (fErr) throw fErr;
-  await removeStorageObjects(
-    supabase,
-    (files ?? []).map((f: { storage_path: string | null }) => f.storage_path ?? ""),
-  );
-  const { error } = await supabase.from("incidents").delete().eq("user_id", userId).in("id", incidentIds);
+  await removeStorageObjects((files ?? []).map((f: { storage_path: string | null }) => f.storage_path ?? ""));
+  const { error } = await db.from("incidents").delete().eq("user_id", userId).in("id", incidentIds);
   if (error) throw error;
   return incidentIds.length;
 }
 
-/** Removes any leftover objects under `${userId}/` (orphans), two folder levels deep. */
-export async function purgeUserFolder(supabase: SupabaseClient, userId: string): Promise<void> {
-  const bucket = supabase.storage.from(EVIDENCE_BUCKET);
-  const { data: level1 } = await bucket.list(userId, { limit: 1000 });
-  const paths: string[] = [];
-  for (const entry of level1 ?? []) {
-    const { data: level2 } = await bucket.list(`${userId}/${entry.name}`, { limit: 1000 });
-    if (level2 && level2.length > 0) for (const f of level2) paths.push(`${userId}/${entry.name}/${f.name}`);
-    else paths.push(`${userId}/${entry.name}`);
+/** Lists every object path under `prefix`, recursively and paged (folders have a null id). */
+async function listObjectPaths(prefix: string, depth = 0): Promise<string[]> {
+  if (depth > 4) return [];
+  const bucket = serviceDb().storage.from(EVIDENCE_BUCKET);
+  const out: string[] = [];
+  const PAGE = 100;
+  for (let offset = 0; ; offset += PAGE) {
+    const { data, error } = await bucket.list(prefix, { limit: PAGE, offset, sortBy: { column: "name", order: "asc" } });
+    if (error) throw error;
+    const entries = data ?? [];
+    for (const e of entries) {
+      const path = `${prefix}/${e.name}`;
+      if (e.id === null) out.push(...(await listObjectPaths(path, depth + 1)));
+      else out.push(path);
+    }
+    if (entries.length < PAGE) break;
   }
-  await removeStorageObjects(supabase, paths);
+  return out;
+}
+
+/** Removes every object under `${userId}/` (including orphans), recursively. Returns how many were removed. */
+export async function purgeUserFolder(userId: string): Promise<number> {
+  const paths = await listObjectPaths(userId);
+  await removeStorageObjects(paths);
+  return paths.length;
 }

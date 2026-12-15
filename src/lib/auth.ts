@@ -3,7 +3,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { isDemoMode } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/client";
-import { getDemoProfile, updateDemoProfile } from "@/lib/api/mock";
+import { getDemoProfile } from "@/lib/api/mock";
 import { qk } from "@/lib/api/hooks";
 
 const DEMO_KEY = "sos.demo.session";
@@ -38,7 +38,14 @@ export function useAuth() {
 
   async function signOut() {
     if (isDemoMode()) window.localStorage.removeItem(DEMO_KEY);
-    else await createClient().auth.signOut();
+    else {
+      try {
+        // Local scope: also works right after the account was deleted on the server.
+        await createClient().auth.signOut({ scope: "local" });
+      } catch {
+        /* nothing more to clear */
+      }
+    }
     qc.clear();
     qc.setQueryData(qk.session, null);
   }
@@ -46,13 +53,26 @@ export function useAuth() {
   return { session: q.data ?? null, isLoading: q.isLoading, signOut };
 }
 
-export async function updateDisplayName(name: string): Promise<void> {
-  if (isDemoMode()) {
-    updateDemoProfile(name);
-    return;
+/** One-time messages that survive a redirect (e.g. after changing a password or deleting an account). */
+export type FlashKey = "password_updated" | "account_deleted" | "email_confirmed";
+const FLASH_KEY = "sos.flash";
+
+export function setFlash(key: FlashKey) {
+  try {
+    window.sessionStorage.setItem(FLASH_KEY, key);
+  } catch {
+    /* storage unavailable: the message is optional */
   }
-  const { error } = await createClient().auth.updateUser({ data: { display_name: name } });
-  if (error) throw new Error(error.message);
+}
+
+export function takeFlash(): FlashKey | null {
+  try {
+    const v = window.sessionStorage.getItem(FLASH_KEY);
+    if (v) window.sessionStorage.removeItem(FLASH_KEY);
+    return v === "password_updated" || v === "account_deleted" || v === "email_confirmed" ? v : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Only allow same-site relative redirects. */

@@ -35,7 +35,7 @@ export function Tabs({
     document.getElementById(`tab-${next.id}`)?.focus();
   }
   return (
-    <div role="tablist" aria-label={label} className="-mx-4 flex overflow-x-auto border-b border-ink-700 px-4 sm:mx-0 sm:px-0">
+    <div role="tablist" aria-label={label} className="-mx-4 flex overflow-x-auto border-b border-border px-4 sm:mx-0 sm:px-0">
       {tabs.map((t, i) => {
         const active = t.id === value;
         return (
@@ -52,14 +52,14 @@ export function Tabs({
             className={cn(
               "flex min-h-11 shrink-0 items-center gap-2 border-b-2 px-3 text-sm font-medium transition-colors duration-150 ease-out",
               active
-                ? "border-signal-400 text-ink-50"
-                : "border-transparent text-ink-300 hover:text-ink-100",
+                ? "border-accent text-text"
+                : "border-transparent text-text-muted hover:text-text",
             )}
           >
             {t.icon}
             {t.label}
             {t.count !== undefined && t.count > 0 && (
-              <span className="rounded-control bg-ink-700 px-1.5 font-mono text-xs text-ink-200">{t.count}</span>
+              <span className="rounded-control bg-surface-2 px-1.5 font-mono text-xs text-text-muted">{t.count}</span>
             )}
           </button>
         );

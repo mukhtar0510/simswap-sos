@@ -1,4 +1,6 @@
-export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+// Vercel serverless functions reject request bodies over 4.5 MB, and multipart adds overhead, so the
+// app-level limit is 4 MB. The frontend (mock.ts, EvidenceUploader copy) must use the same number.
+export const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
 export const ALLOWED_MIME = ["image/png", "image/jpeg", "image/webp", "application/pdf", "text/plain"] as const;
 export type AllowedMime = (typeof ALLOWED_MIME)[number];
 

@@ -1,0 +1,21 @@
+import Link from "next/link";
+import { cn } from "@/lib/utils";
+
+export function SiteFooter({ className }: { className?: string }) {
+  return (
+    <footer className={cn("border-t border-border px-4 py-6 text-center text-xs text-text-muted", className)}>
+      <nav aria-label="Legal" className="mb-2 flex justify-center gap-4">
+        <Link href="/privacy" className="inline-flex min-h-11 items-center text-accent-strong underline-offset-2 hover:underline">
+          Privacy Policy
+        </Link>
+        <Link href="/terms" className="inline-flex min-h-11 items-center text-accent-strong underline-offset-2 hover:underline">
+          Terms of Use
+        </Link>
+      </nav>
+      <p>
+        SIMSwap SOS organizes information. It is not legal advice and is not affiliated with any provider, bank or
+        regulator.
+      </p>
+    </footer>
+  );
+}

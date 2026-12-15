@@ -11,7 +11,7 @@ export function ConfidenceTag({ confidence, className }: { confidence: Confidenc
     <span
       className={cn(
         "inline-flex items-center gap-1.5 text-xs whitespace-nowrap",
-        low ? "text-warning-400" : "text-ink-300",
+        low ? "text-warning" : "text-text-muted",
         className,
       )}
     >
@@ -22,7 +22,7 @@ export function ConfidenceTag({ confidence, className }: { confidence: Confidenc
             className={cn(
               "w-1 rounded-sm",
               n === 1 ? "h-1.5" : n === 2 ? "h-2.5" : "h-3.5",
-              n <= filled[confidence] ? (low ? "bg-warning-400" : "bg-ink-300") : "bg-ink-600",
+              n <= filled[confidence] ? (low ? "bg-warning" : "bg-text-muted") : "bg-border-strong",
             )}
           />
         ))}

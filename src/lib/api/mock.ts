@@ -18,6 +18,7 @@ import type {
   UpdateComplaintRequest,
   UpdateDependencyRequest,
   UpdateIncidentRequest,
+  UpdateProfileRequest,
 } from "@/types/api";
 import type {
   ComplaintDraft,
@@ -247,6 +248,17 @@ export function updateDemoProfile(display_name: string): Profile {
   save(s);
   return s.profile;
 }
+export async function getProfile(): Promise<Profile> {
+  return getDemoProfile();
+}
+export async function updateProfile(body: UpdateProfileRequest): Promise<Profile> {
+  return updateDemoProfile(body.display_name?.trim() ?? "");
+}
+/** Demo account deletion: wipes local demo data and ends the demo session. */
+export async function deleteAccount(): Promise<void> {
+  resetDemoData();
+  window.localStorage.removeItem("sos.demo.session");
+}
 /** Deletes every demo incident and related record. Starts empty (does not reseed). */
 export function clearAllDemoData() {
   const empty: Store = {
@@ -349,7 +361,7 @@ export async function uploadEvidence(
   if (!hasFile && !description) fail("validation_error", "Add a file or write a note.", 400);
   if (hasFile) {
     if (!ALLOWED.includes(file.type)) fail("upload_rejected", "That file type is not allowed.", 415);
-    if (file.size > 10 * 1024 * 1024) fail("upload_rejected", "That file is larger than 10 MB.", 413);
+    if (file.size > 4 * 1024 * 1024) fail("upload_rejected", "File is too large (maximum 4 MB).", 413);
   }
   let text: string | null = null;
   if (hasFile && file.type === "text/plain") text = (await file.text()).slice(0, 20000);

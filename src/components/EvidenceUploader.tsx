@@ -19,7 +19,7 @@ import { formatBytes, formatDateTime, fromLocalInput } from "@/lib/utils";
 import type { Evidence } from "@/types/domain";
 
 export const ALLOWED_TYPES = ["image/png", "image/jpeg", "image/webp", "application/pdf", "text/plain"] as const;
-export const MAX_BYTES = 10 * 1024 * 1024;
+export const MAX_BYTES = 4 * 1024 * 1024;
 
 interface QueueItem {
   key: string;
@@ -34,7 +34,7 @@ interface QueueItem {
 function checkFile(f: File): string | null {
   if (!(ALLOWED_TYPES as readonly string[]).includes(f.type))
     return "This file type is not allowed. Use PNG, JPEG, WebP, PDF or plain text.";
-  if (f.size > MAX_BYTES) return "This file is larger than 10 MB.";
+  if (f.size > MAX_BYTES) return "File is too large (maximum 4 MB).";
   if (f.size === 0) return "This file is empty.";
   return null;
 }
@@ -123,7 +123,7 @@ export function EvidenceUploader({ incidentId, evidence }: { incidentId: string;
         <SectionTitle as="h3" className="mb-0">
           Add a file
         </SectionTitle>
-        <p role="note" className="flex gap-2 rounded-control border border-warning-400/50 bg-warning-950 p-3 text-sm text-warning-400">
+        <p role="note" className="flex gap-2 rounded-control border border-warning-border bg-warning-soft p-3 text-sm text-warning">
           <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} />
           {UPLOAD_WARNING}
         </p>
@@ -147,25 +147,25 @@ export function EvidenceUploader({ incidentId, evidence }: { incidentId: string;
           />
           <label
             htmlFor="evidence-file"
-            className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-control border border-ink-600 bg-ink-800 px-4 text-sm font-medium text-ink-100 transition-colors duration-150 ease-out hover:bg-ink-700 has-[:focus-visible]:outline-2"
+            className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-control border border-border-strong bg-surface-2 px-4 text-sm font-medium text-text transition-colors duration-150 ease-out hover:bg-surface-2 has-[:focus-visible]:outline-2"
           >
             <Upload aria-hidden className="size-4" strokeWidth={1.75} />
             Choose files
           </label>
-          <p className="mt-2 text-xs text-ink-300">PNG, JPEG, WebP, PDF or plain text. Up to 10 MB each.</p>
+          <p className="mt-2 text-xs text-text-muted">PNG, JPEG, WebP, PDF or plain text. Up to 4 MB each.</p>
         </div>
         {fileError && (
-          <p role="alert" className="text-sm text-danger-500">
+          <p role="alert" className="text-sm text-danger">
             {fileError}
           </p>
         )}
         {queue.length > 0 && (
           <ul className="flex flex-col gap-2" aria-label="Uploads in progress">
             {queue.map((it) => (
-              <li key={it.key} className="rounded-control border border-ink-700 bg-ink-900 p-3">
+              <li key={it.key} className="rounded-control border border-border bg-bg p-3">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="truncate text-sm text-ink-100">{it.file.name}</span>
-                  <span className="font-mono text-xs text-ink-300">{formatBytes(it.file.size)}</span>
+                  <span className="truncate text-sm text-text">{it.file.name}</span>
+                  <span className="font-mono text-xs text-text-muted">{formatBytes(it.file.size)}</span>
                 </div>
                 {it.status === "uploading" ? (
                   <div
@@ -174,13 +174,13 @@ export function EvidenceUploader({ incidentId, evidence }: { incidentId: string;
                     aria-valuemin={0}
                     aria-valuemax={100}
                     aria-valuenow={it.progress}
-                    className="mt-2 h-1.5 overflow-hidden rounded-control bg-ink-700"
+                    className="mt-2 h-1.5 overflow-hidden rounded-control bg-surface-2"
                   >
-                    <div className="h-full bg-signal-500 transition-[width] duration-150 ease-out" style={{ width: `${it.progress}%` }} />
+                    <div className="h-full bg-accent transition-[width] duration-150 ease-out" style={{ width: `${it.progress}%` }} />
                   </div>
                 ) : (
                   <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <p role="alert" className="text-sm text-danger-500">
+                    <p role="alert" className="text-sm text-danger">
                       {it.error}
                     </p>
                     <Button onClick={() => void send(it)}>
@@ -223,26 +223,26 @@ export function EvidenceUploader({ incidentId, evidence }: { incidentId: string;
         ) : (
           <ul className="flex flex-col gap-3">
             {evidence.map((e) => (
-              <li key={e.id} className="rounded-card border border-ink-700 bg-ink-850 p-4">
+              <li key={e.id} className="rounded-card border border-border bg-surface p-4">
                 <div className="flex items-start gap-3">
                   {e.file_name ? (
                     e.mime_type?.startsWith("image/") ? (
-                      <ImageIcon aria-hidden className="mt-0.5 size-5 shrink-0 text-ink-300" strokeWidth={1.75} />
+                      <ImageIcon aria-hidden className="mt-0.5 size-5 shrink-0 text-text-muted" strokeWidth={1.75} />
                     ) : (
-                      <FileText aria-hidden className="mt-0.5 size-5 shrink-0 text-ink-300" strokeWidth={1.75} />
+                      <FileText aria-hidden className="mt-0.5 size-5 shrink-0 text-text-muted" strokeWidth={1.75} />
                     )
                   ) : (
-                    <StickyNote aria-hidden className="mt-0.5 size-5 shrink-0 text-ink-300" strokeWidth={1.75} />
+                    <StickyNote aria-hidden className="mt-0.5 size-5 shrink-0 text-text-muted" strokeWidth={1.75} />
                   )}
                   <div className="min-w-0 flex-1">
-                    <p className="break-words text-sm font-medium text-ink-50">{e.file_name ?? "Note"}</p>
-                    <p className="mt-1 whitespace-pre-wrap break-words text-sm text-ink-200">{e.description}</p>
+                    <p className="break-words text-sm font-medium text-text">{e.file_name ?? "Note"}</p>
+                    <p className="mt-1 whitespace-pre-wrap break-words text-sm text-text">{e.description}</p>
                     <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
                       <ProvenanceTag provenance={e.provenance} />
-                      <span className="text-xs text-ink-300">{extractionStatusLabels[e.extraction_status]}</span>
+                      <span className="text-xs text-text-muted">{extractionStatusLabels[e.extraction_status]}</span>
                       {e.extraction_confidence && <ConfidenceTag confidence={e.extraction_confidence} />}
-                      {e.size_bytes !== null && <span className="font-mono text-xs text-ink-400">{formatBytes(e.size_bytes)}</span>}
-                      <span className="font-mono text-xs text-ink-400">
+                      {e.size_bytes !== null && <span className="font-mono text-xs text-text-subtle">{formatBytes(e.size_bytes)}</span>}
+                      <span className="font-mono text-xs text-text-subtle">
                         {e.event_at ? `Dated ${formatDateTime(e.event_at)}` : `Added ${formatDateTime(e.created_at)}`}
                       </span>
                     </div>
@@ -279,7 +279,7 @@ export function EvidenceUploader({ incidentId, evidence }: { incidentId: string;
           something sensitive by mistake.
         </p>
         {del.error && (
-          <p role="alert" className="mt-2 text-danger-500">
+          <p role="alert" className="mt-2 text-danger">
             {errorText(del.error)}
           </p>
         )}

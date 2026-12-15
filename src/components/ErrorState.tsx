@@ -19,13 +19,13 @@ export function ErrorState({
   return (
     <div
       role="alert"
-      className={cn("flex flex-col items-start gap-3 rounded-card border border-danger-500/50 bg-danger-950 p-4", className)}
+      className={cn("flex flex-col items-start gap-3 rounded-card border border-danger-border bg-danger-soft p-4", className)}
     >
-      <div className="flex items-center gap-2 text-danger-500">
+      <div className="flex items-center gap-2 text-danger">
         <TriangleAlert aria-hidden className="size-5" strokeWidth={1.75} />
         <h3 className="text-base font-semibold">{title}</h3>
       </div>
-      <p className="text-sm text-ink-200">{errorText(error)}</p>
+      <p className="text-sm text-text">{errorText(error)}</p>
       {onRetry && (
         <Button onClick={onRetry} loading={retrying}>
           Try again

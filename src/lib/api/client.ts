@@ -8,12 +8,14 @@ import type {
   CreateDependencyRequest,
   CreateEventRequest,
   CreateIncidentRequest,
+  DeleteAccountRequest,
   IncidentListItem,
   ReviewFactRequest,
   UpdateActionRequest,
   UpdateComplaintRequest,
   UpdateDependencyRequest,
   UpdateIncidentRequest,
+  UpdateProfileRequest,
 } from "@/types/api";
 import type {
   ComplaintDraft,
@@ -23,6 +25,7 @@ import type {
   Incident,
   IncidentDetail,
   KnowledgeSource,
+  Profile,
   RecoveryAction,
   TimelineEvent,
 } from "@/types/domain";
@@ -41,10 +44,15 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   } catch {
     throw new ApiClientError("internal_error", "Could not reach the server. Check your connection.", 0);
   }
-  return parse<T>(res.status, await res.text());
+  return parse<T>(res.status, await res.text(), retryAfterOf(res.headers.get("Retry-After")));
 }
 
-function parse<T>(status: number, text: string): T {
+function retryAfterOf(h: string | null): number | undefined {
+  const n = h ? Number.parseInt(h, 10) : NaN;
+  return Number.isFinite(n) && n > 0 ? n : undefined;
+}
+
+function parse<T>(status: number, text: string, retryAfter?: number): T {
   let json: ApiResponse<T> | null = null;
   try {
     json = text ? (JSON.parse(text) as ApiResponse<T>) : null;
@@ -52,8 +60,10 @@ function parse<T>(status: number, text: string): T {
     json = null;
   }
   if (json && "error" in json) {
-    throw new ApiClientError(json.error.code, json.error.message, status);
+    throw new ApiClientError(json.error.code, json.error.message, status, retryAfter);
   }
+  if (status === 413) throw new ApiClientError("upload_rejected", "File is too large (maximum 4 MB).", 413);
+  if (status === 429) throw new ApiClientError("rate_limited", "Too many requests.", 429, retryAfter);
   if (status < 200 || status >= 300 || !json) {
     const code: ApiErrorCode = status === 401 ? "unauthorized" : status === 404 ? "not_found" : "internal_error";
     throw new ApiClientError(code, "The request failed. Try again.", status);
@@ -89,7 +99,7 @@ export function uploadEvidence(id: string, form: FormData, onProgress?: (pct: nu
     xhr.onabort = () => reject(new ApiClientError("internal_error", "Upload cancelled.", 0));
     xhr.onload = () => {
       try {
-        resolve(parse<Evidence>(xhr.status, xhr.responseText));
+        resolve(parse<Evidence>(xhr.status, xhr.responseText, retryAfterOf(xhr.getResponseHeader("Retry-After"))));
       } catch (e) {
         reject(e);
       }
@@ -150,4 +160,24 @@ export async function deleteAllData(): Promise<void> {
     return;
   }
   await request("DELETE", "/api/account/data");
+}
+
+export function getProfile(): Promise<Profile> {
+  return isDemoMode() ? mock.getProfile() : request("GET", "/api/profile");
+}
+export function updateProfile(body: UpdateProfileRequest): Promise<Profile> {
+  return isDemoMode() ? mock.updateProfile(body) : request("PATCH", "/api/profile", body);
+}
+
+/**
+ * Delete the account: all incidents, files, profile and the sign-in itself (DELETE /api/account).
+ * The caller signs out locally afterwards.
+ */
+export async function deleteAccount(): Promise<void> {
+  if (isDemoMode()) {
+    await mock.deleteAccount();
+    return;
+  }
+  const body: DeleteAccountRequest = { confirm: "DELETE" };
+  await request("DELETE", "/api/account", body);
 }

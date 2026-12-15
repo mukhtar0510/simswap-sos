@@ -80,14 +80,14 @@ function RadioCard({
   return (
     <label
       className={cn(
-        "flex min-h-11 cursor-pointer items-start gap-3 rounded-card border p-3 transition-colors duration-150 ease-out has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-signal-400",
-        checked ? "border-signal-500 bg-signal-950" : "border-ink-700 hover:border-ink-500",
+        "flex min-h-11 cursor-pointer items-start gap-3 rounded-card border p-3 transition-colors duration-150 ease-out has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent",
+        checked ? "border-accent bg-accent-soft" : "border-border hover:border-control-border",
       )}
     >
       {children}
       <span className="flex flex-col">
-        <span className="text-sm font-medium text-ink-50">{title}</span>
-        {hint && <span className="text-sm text-ink-300">{hint}</span>}
+        <span className="text-sm font-medium text-text">{title}</span>
+        {hint && <span className="text-sm text-text-muted">{hint}</span>}
       </span>
     </label>
   );
@@ -147,23 +147,23 @@ export function IncidentForm() {
   if (created) {
     return (
       <div className="flex flex-col gap-5">
-        <div className="rounded-card border border-ink-700 bg-ink-850 p-5">
-          <p className="font-mono text-sm text-ink-400">CASE FILE</p>
-          <p className="mt-1 font-mono text-xl font-medium text-ink-50">{caseId(created.id)}</p>
+        <div className="rounded-card border border-border bg-surface p-5">
+          <p className="font-mono text-sm text-text-subtle">CASE FILE</p>
+          <p className="mt-1 font-mono text-xl font-medium text-text">{caseId(created.id)}</p>
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <IncidentStatusBadge status={created.status} />
-            <span className="text-sm text-ink-300">{confirmationLabels[created.confirmation_state]}</span>
+            <span className="text-sm text-text-muted">{confirmationLabels[created.confirmation_state]}</span>
           </div>
-          <p className="mt-3 text-sm text-ink-300">{STATUS_NOTE}</p>
+          <p className="mt-3 text-sm text-text-muted">{STATUS_NOTE}</p>
         </div>
         <Card>
-          <h2 className="text-lg font-semibold text-ink-50">Next safe action</h2>
-          <p className="mt-2 text-sm text-ink-200">
+          <h2 className="text-lg font-semibold text-text">Next safe action</h2>
+          <p className="mt-2 text-sm text-text">
             Open your case file and generate the recovery checklist. If you can, contact your provider through its
             official channel: its official app, website or store. Do not use links or phone numbers from unexpected
             messages.
           </p>
-          <p className="mt-2 text-sm text-ink-300">
+          <p className="mt-2 text-sm text-text-muted">
             This is a record of what you reported. It is not a diagnosis, and SIMSwap SOS does not contact your provider
             for you.
           </p>
@@ -181,27 +181,27 @@ export function IncidentForm() {
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-6">
       <div>
-        <p className="font-mono text-sm text-ink-300" aria-live="polite">
+        <p className="font-mono text-sm text-text-muted" aria-live="polite">
           Step {step + 1} of {STEPS.length}
         </p>
         <div className="mt-2 flex gap-1.5" aria-hidden>
           {STEPS.map((s, i) => (
-            <span key={s.title} className={cn("h-1 flex-1 rounded-control", i <= step ? "bg-signal-500" : "bg-ink-700")} />
+            <span key={s.title} className={cn("h-1 flex-1 rounded-control", i <= step ? "bg-accent" : "bg-surface-2")} />
           ))}
         </div>
-        <h2 className="mt-3 text-lg font-semibold text-ink-50">{STEPS[step]!.title}</h2>
+        <h2 className="mt-3 text-lg font-semibold text-text">{STEPS[step]!.title}</h2>
       </div>
 
       {step === 0 && (
         <fieldset className="flex flex-col gap-2">
-          <legend className="mb-2 text-sm text-ink-300">Choose the closest match. You can change it later.</legend>
+          <legend className="mb-2 text-sm text-text-muted">Choose the closest match. You can change it later.</legend>
           {INCIDENT_TYPES.map((t) => (
             <RadioCard key={t} checked={v.incident_type === t} title={incidentTypeLabels[t]} hint={incidentTypeHints[t]}>
-              <input type="radio" value={t} className="mt-1 size-4 accent-signal-500" {...register("incident_type")} />
+              <input type="radio" value={t} className="mt-1 size-4 accent-accent" {...register("incident_type")} />
             </RadioCard>
           ))}
           {errors.incident_type && (
-            <p role="alert" className="text-sm text-danger-500">
+            <p role="alert" className="text-sm text-danger">
               {errors.incident_type.message}
             </p>
           )}
@@ -216,10 +216,10 @@ export function IncidentForm() {
           <Field label="When did you first notice?" error={errors.occurred_at?.message}>
             {(p) => <Input type="datetime-local" disabled={v.not_sure_when} {...p} {...register("occurred_at")} />}
           </Field>
-          <label className="flex min-h-11 items-center gap-3 text-sm text-ink-100">
+          <label className="flex min-h-11 items-center gap-3 text-sm text-text">
             <input
               type="checkbox"
-              className="size-4 accent-signal-500"
+              className="size-4 accent-accent"
               {...register("not_sure_when", {
                 onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
                   if (e.target.checked) setValue("occurred_at", "");
@@ -241,34 +241,34 @@ export function IncidentForm() {
             {(p) => <Textarea rows={5} {...p} {...register("user_description")} />}
           </Field>
           {sensitive && (
-            <p className="flex gap-2 rounded-control border border-warning-400/50 bg-warning-950 p-3 text-sm text-warning-400">
+            <p className="flex gap-2 rounded-control border border-warning-border bg-warning-soft p-3 text-sm text-warning">
               <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} />
               This mentions a password, PIN, OTP or BVN. Describe what happened without including the actual values.
             </p>
           )}
 
           <fieldset className="flex flex-col gap-2">
-            <legend className="mb-1 text-sm font-medium text-ink-100">Can you still use your number?</legend>
+            <legend className="mb-1 text-sm font-medium text-text">Can you still use your number?</legend>
             {(Object.keys(accessLabels) as Array<keyof typeof accessLabels>).map((k) => (
               <RadioCard key={k} checked={v.has_number_access === k} title={accessLabels[k]}>
-                <input type="radio" value={k} className="mt-0.5 size-4 accent-signal-500" {...register("has_number_access")} />
+                <input type="radio" value={k} className="mt-0.5 size-4 accent-accent" {...register("has_number_access")} />
               </RadioCard>
             ))}
           </fieldset>
 
           <fieldset className="flex flex-col gap-2">
-            <legend className="mb-1 text-sm font-medium text-ink-100">Has your provider confirmed a SIM replacement?</legend>
+            <legend className="mb-1 text-sm font-medium text-text">Has your provider confirmed a SIM replacement?</legend>
             {confirmOptions.map(([k, label]) => (
               <RadioCard key={k} checked={v.confirmation_state === k} title={label}>
-                <input type="radio" value={k} className="mt-0.5 size-4 accent-signal-500" {...register("confirmation_state")} />
+                <input type="radio" value={k} className="mt-0.5 size-4 accent-accent" {...register("confirmation_state")} />
               </RadioCard>
             ))}
             {errors.confirmation_state && (
-              <p role="alert" className="text-sm text-danger-500">
+              <p role="alert" className="text-sm text-danger">
                 {errors.confirmation_state.message}
               </p>
             )}
-            <p className="text-xs text-ink-300">
+            <p className="text-xs text-text-muted">
               We only record this as confirmed if you select it. Nothing here is confirmed by SIMSwap SOS.
             </p>
           </fieldset>
@@ -286,7 +286,7 @@ export function IncidentForm() {
 
       {step === 3 && (
         <div className="flex flex-col gap-4">
-          <p className="text-sm text-ink-300">Check what you are about to save. You can edit any part.</p>
+          <p className="text-sm text-text-muted">Check what you are about to save. You can edit any part.</p>
           <ReviewBlock title="What happened" onEdit={() => setStep(0)}>
             {v.incident_type ? incidentTypeLabels[v.incident_type] : "—"}
           </ReviewBlock>
@@ -306,7 +306,7 @@ export function IncidentForm() {
             <br />
             Reference: <span className="font-mono">{v.reference_number || "none"}</span>
           </ReviewBlock>
-          <p className="text-sm text-ink-300">{STATUS_NOTE}</p>
+          <p className="text-sm text-text-muted">{STATUS_NOTE}</p>
           {create.error && <ErrorState error={create.error} title="Could not save your record" />}
         </div>
       )}
@@ -339,19 +339,19 @@ export function IncidentForm() {
 
 function ReviewBlock({ title, onEdit, children }: { title: string; onEdit: () => void; children: React.ReactNode }) {
   return (
-    <div className="rounded-card border border-ink-700 bg-ink-850 p-4">
+    <div className="rounded-card border border-border bg-surface p-4">
       <div className="mb-1 flex items-center justify-between">
-        <h3 className="text-sm font-medium text-ink-300">{title}</h3>
+        <h3 className="text-sm font-medium text-text-muted">{title}</h3>
         <button
           type="button"
           onClick={onEdit}
-          className="inline-flex min-h-11 items-center gap-1 rounded-control px-2 text-sm text-signal-400 hover:bg-ink-800"
+          className="inline-flex min-h-11 items-center gap-1 rounded-control px-2 text-sm text-accent-strong hover:bg-surface-2"
         >
           <Pencil aria-hidden className="size-3.5" strokeWidth={1.75} />
           Edit<span className="sr-only"> {title}</span>
         </button>
       </div>
-      <p className="text-sm text-ink-100">{children}</p>
+      <p className="text-sm text-text">{children}</p>
     </div>
   );
 }

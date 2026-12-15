@@ -2,81 +2,110 @@
 
 /*
  * SIMSwap SOS design tokens. See docs/DESIGN.md.
- * Calm, exact, accountable. One accent (signal blue). Semantic: danger / warning / success.
- * Dark navy is the default surface.
+ * Light, calm, exact. White page, bluish-black ink and buttons, one green accent.
+ * Semantic: danger (urgent), warning (uncertain, needs review), success (done = the green family).
+ * Components use the semantic names only (bg-surface, text-text-muted, bg-primary, ...).
  */
 :root {
-  /* Neutral ramp (slate-navy) */
-  --ink-950: #070b14;
-  --ink-900: #0b111d;
-  --ink-850: #101827;
-  --ink-800: #151f31;
-  --ink-700: #1f2b42;
-  --ink-600: #2c3a55;
-  --ink-500: #4a5a78;
-  --ink-400: #7385a6;
-  --ink-300: #9fb0cc;
-  --ink-200: #c9d4e6;
-  --ink-100: #e6ecf5;
-  --ink-50: #f4f7fb;
+  /* Surfaces */
+  --bg: #ffffff;
+  --surface: #f7f8fa;
+  --surface-2: #f1f3f7;
+  --border: #e4e7ee;
+  --border-strong: #c3c9d6;
+  --control-border: #7f8899; /* 3.57:1 on white, for inputs and other UI boundaries */
 
-  /* Accent: signal blue (the only brand accent) */
-  --signal-600: #2f6fe0;
-  --signal-500: #4a8bf5;
-  --signal-400: #79aaff;
-  --signal-950: #0e1d3a;
+  /* Text */
+  --text: #0e1626;
+  --text-muted: #4a5568;
+  --text-subtle: #5f6779; /* placeholders, captions: 5.9:1 on white */
+
+  /* Primary action: bluish-black */
+  --primary: #111a2e;
+  --primary-hover: #1f2d4d;
+  --on-primary: #ffffff;
+
+  /* Accent: green (the only accent) */
+  --accent: #0c7d46;
+  --accent-strong: #0a6a3a;
+  --accent-soft: #e8f6ee;
+  --accent-border: #a9d8bd;
 
   /* Semantic */
-  --danger-500: #f0605a;
-  --danger-950: #2c1215;
-  --warning-400: #f2b544;
-  --warning-950: #2b200c;
-  --success-400: #4fcb8d;
-  --success-950: #0d2619;
+  --danger: #b42318;
+  --danger-soft: #fdeceb;
+  --danger-border: #f1b7b2;
+  --warning: #8a5a00;
+  --warning-soft: #fdf4e3;
+  --warning-border: #ecd29a;
+  --success: var(--accent-strong);
+  --success-soft: var(--accent-soft);
+  --success-border: var(--accent-border);
 
-  /* Provenance (who said this) */
-  --prov-reported: #c9d4e6;
-  --prov-extracted: #f2b544;
-  --prov-official: #4fcb8d;
-  --prov-ai: #79aaff;
+  /* Provenance (who said this): text colour + soft background, always shown with a text label */
+  --prov-reported: #3d4757;
+  --prov-reported-soft: #eceff4;
+  --prov-extracted: #8a5a00;
+  --prov-extracted-soft: #fdf4e3;
+  --prov-official: #0a6a3a;
+  --prov-official-soft: #e8f6ee;
+  --prov-ai: #3a4a80;
+  --prov-ai-soft: #eceffa;
 
-  --background: var(--ink-900);
-  --foreground: var(--ink-100);
+  --focus-ring: var(--accent);
+  --overlay: rgb(14 22 38 / 0.45);
+
+  /* Shadows by role (soft, sparing) */
+  --shadow-card: 0 1px 2px rgb(14 22 38 / 0.05), 0 1px 3px rgb(14 22 38 / 0.04);
+  --shadow-menu: 0 4px 12px rgb(14 22 38 / 0.1), 0 1px 3px rgb(14 22 38 / 0.06);
+  --shadow-dialog: 0 12px 32px rgb(14 22 38 / 0.18), 0 2px 6px rgb(14 22 38 / 0.08);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-control-border: var(--control-border);
 
-  --color-ink-950: var(--ink-950);
-  --color-ink-900: var(--ink-900);
-  --color-ink-850: var(--ink-850);
-  --color-ink-800: var(--ink-800);
-  --color-ink-700: var(--ink-700);
-  --color-ink-600: var(--ink-600);
-  --color-ink-500: var(--ink-500);
-  --color-ink-400: var(--ink-400);
-  --color-ink-300: var(--ink-300);
-  --color-ink-200: var(--ink-200);
-  --color-ink-100: var(--ink-100);
-  --color-ink-50: var(--ink-50);
+  --color-text: var(--text);
+  --color-text-muted: var(--text-muted);
+  --color-text-subtle: var(--text-subtle);
 
-  --color-signal-600: var(--signal-600);
-  --color-signal-500: var(--signal-500);
-  --color-signal-400: var(--signal-400);
-  --color-signal-950: var(--signal-950);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-on-primary: var(--on-primary);
 
-  --color-danger-500: var(--danger-500);
-  --color-danger-950: var(--danger-950);
-  --color-warning-400: var(--warning-400);
-  --color-warning-950: var(--warning-950);
-  --color-success-400: var(--success-400);
-  --color-success-950: var(--success-950);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-border: var(--accent-border);
+
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-border: var(--danger-border);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-border: var(--warning-border);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-success-border: var(--success-border);
 
   --color-prov-reported: var(--prov-reported);
+  --color-prov-reported-soft: var(--prov-reported-soft);
   --color-prov-extracted: var(--prov-extracted);
+  --color-prov-extracted-soft: var(--prov-extracted-soft);
   --color-prov-official: var(--prov-official);
+  --color-prov-official-soft: var(--prov-official-soft);
   --color-prov-ai: var(--prov-ai);
+  --color-prov-ai-soft: var(--prov-ai-soft);
+
+  --color-overlay: var(--overlay);
+
+  --shadow-card: var(--shadow-card);
+  --shadow-menu: var(--shadow-menu);
+  --shadow-dialog: var(--shadow-dialog);
 
   --font-sans: var(--font-plex-sans);
   --font-mono: var(--font-plex-mono);
@@ -96,18 +125,23 @@
 }
 
 html {
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
+  background: var(--bg);
+  color: var(--text);
   font-family: var(--font-plex-sans), system-ui, sans-serif;
 }
 
 :focus-visible {
-  outline: 2px solid var(--signal-400);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
+}
+
+::selection {
+  background: var(--accent-soft);
+  color: var(--text);
 }
 
 @media (prefers-reduced-motion: reduce) {

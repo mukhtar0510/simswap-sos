@@ -57,21 +57,21 @@ export function IncidentTimeline({
         {sorted.length === 0 ? (
           <EmptyState title="No events yet">Add what happened and when. Rough times are fine.</EmptyState>
         ) : (
-          <ol className="relative flex flex-col gap-4 border-l border-ink-600 pl-5">
+          <ol className="relative flex flex-col gap-4 border-l border-border-strong pl-5">
             {sorted.map((ev) => {
               const src = ev.source_evidence_id ? evidence.find((x) => x.id === ev.source_evidence_id) : null;
               return (
                 <li key={ev.id} className="relative">
-                  <span aria-hidden className="absolute -left-[26px] top-1.5 size-2.5 rounded-full border border-ink-500 bg-ink-900" />
-                  <p className="font-mono text-xs text-ink-300">
+                  <span aria-hidden className="absolute -left-[26px] top-1.5 size-2.5 rounded-full border border-control-border bg-bg" />
+                  <p className="font-mono text-xs text-text-muted">
                     {ev.event_at ? formatDateTime(ev.event_at) : `Time not given (added ${formatDateTime(ev.created_at)})`}
                   </p>
-                  <p className="mt-0.5 text-sm font-medium text-ink-50">{eventTypeLabels[ev.event_type]}</p>
-                  <p className="text-sm text-ink-200">{ev.description}</p>
+                  <p className="mt-0.5 text-sm font-medium text-text">{eventTypeLabels[ev.event_type]}</p>
+                  <p className="text-sm text-text">{ev.description}</p>
                   <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
                     <ProvenanceTag provenance={ev.provenance} />
                     {ev.confidence && <ConfidenceTag confidence={ev.confidence} />}
-                    {src && <span className="text-xs text-ink-300">From: {src.file_name ?? "note"}</span>}
+                    {src && <span className="text-xs text-text-muted">From: {src.file_name ?? "note"}</span>}
                   </div>
                 </li>
               );

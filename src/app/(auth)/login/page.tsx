@@ -1,9 +1,18 @@
 import type { Metadata } from "next";
-import { AuthForm } from "@/components/AuthForm";
+import { SignInForm } from "@/components/auth/SignInForm";
 
-export const metadata: Metadata = { title: "Sign in | SIMSwap SOS" };
+export const metadata: Metadata = { title: "Sign in" };
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string | string[] }> }) {
-  const { next } = await searchParams;
-  return <AuthForm mode="login" next={typeof next === "string" ? next : undefined} />;
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string | string[]; error?: string | string[] }>;
+}) {
+  const { next, error } = await searchParams;
+  return (
+    <SignInForm
+      next={typeof next === "string" ? next : undefined}
+      error={typeof error === "string" ? error : undefined}
+    />
+  );
 }

@@ -40,7 +40,7 @@ export function PlanTab({ detail }: { detail: IncidentDetail }) {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="font-mono text-sm text-ink-200" aria-live="polite">
+        <p className="font-mono text-sm text-text" aria-live="polite">
           {done} of {actions.length} done
         </p>
         <div
@@ -49,12 +49,12 @@ export function PlanTab({ detail }: { detail: IncidentDetail }) {
           aria-valuemin={0}
           aria-valuemax={actions.length}
           aria-valuenow={done}
-          className="h-1.5 min-w-32 flex-1 overflow-hidden rounded-control bg-ink-700"
+          className="h-1.5 min-w-32 flex-1 overflow-hidden rounded-control bg-surface-2"
         >
-          <div className="h-full bg-success-400 transition-[width] duration-200 ease-out" style={{ width: `${(done / actions.length) * 100}%` }} />
+          <div className="h-full bg-accent transition-[width] duration-200 ease-out" style={{ width: `${(done / actions.length) * 100}%` }} />
         </div>
       </div>
-      <p className="text-sm text-ink-300">
+      <p className="text-sm text-text-muted">
         Urgent steps come first. SIMSwap SOS does not carry out any of these steps. {AI_NOTICE}
       </p>
       {update.error && <ErrorState error={update.error} title="Could not save that change" />}

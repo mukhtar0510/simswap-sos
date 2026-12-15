@@ -2,7 +2,7 @@
 
 Source of truth for TypeScript shapes: `src/types/api.ts` and `src/types/domain.ts`.
 Success: `{ "data": T }`. Failure: `{ "error": { "code", "message" } }`.
-All routes require a Supabase session cookie (401 `unauthorized` otherwise). Mutating requests with a mismatching `Origin` are rejected (403 `forbidden`). Invalid UUIDs in paths return 404. `PATCH` bodies are strict (unknown keys rejected).
+All routes require a Supabase session cookie (401 `unauthorized` otherwise). **Origin rule:** every POST/PATCH/PUT/DELETE must carry an `Origin` header that matches `APP_ORIGIN` (comma-separated allow-list; when unset, the request's own origin), or, if `Origin` is absent, `Sec-Fetch-Site: same-origin`. Otherwise 403 `forbidden`. `x-forwarded-host` is never trusted. Non-browser clients (curl) must send `Origin`. Invalid UUIDs in paths return 404. `PATCH` bodies are strict (unknown keys rejected).
 
 | Status | code |
 |---|---|
@@ -27,7 +27,7 @@ Free-text fields (descriptions, notes, events, corrected values, complaint edits
 | GET `/api/incidents/:id` | - | IncidentDetail | |
 | PATCH `/api/incidents/:id` | UpdateIncidentRequest | Incident | `status` checked with `canTransition`; `analyzing`/`failed_analysis` cannot be set by the user; setting `occurred_at` null marks it uncertain; closing sets `closed_at` |
 | DELETE `/api/incidents/:id` | - | `{ id }` | removes evidence files, cascades children |
-| POST `/api/incidents/:id/evidence` | multipart: `file?`, `description`, `event_at?` | 201 Evidence | PNG/JPEG/WebP/PDF/plain text, 10 MB, declared type AND magic bytes must agree; no file = manual note (description required); max 25 items; rate limited |
+| POST `/api/incidents/:id/evidence` | multipart: `file?`, `description`, `event_at?` | 201 Evidence | PNG/JPEG/WebP/PDF/plain text, **4 MB** (`MAX_UPLOAD_BYTES = 4 * 1024 * 1024` in `src/lib/server/files.ts`; Vercel rejects bodies over 4.5 MB), declared type AND magic bytes must agree; no file = manual note (description required); max 25 items; rate limited |
 | DELETE `/api/incidents/:id/evidence/:evidenceId` | - | `{ id }` | deletes the storage object too |
 | GET `/api/incidents/:id/evidence/:evidenceId/url` | - | `{ url, expires_in: 60 }` | 60-second signed URL |
 | POST `/api/incidents/:id/events` | CreateEventRequest | 201 TimelineEvent | provenance `reported` |
@@ -41,9 +41,16 @@ Free-text fields (descriptions, notes, events, corrected values, complaint edits
 | POST `/api/incidents/:id/complaints` | CreateComplaintRequest | 201 ComplaintDraft | AI-drafted, `review_status: draft`. Rate limited |
 | PATCH `/api/incidents/:id/complaints/:complaintId` | UpdateComplaintRequest | ComplaintDraft | |
 | GET `/api/knowledge/sources?q=` | - | KnowledgeSource[] | superseded sources excluded; `q` matches chunk full text or title/organization |
-| DELETE `/api/account/data` | - | `{ deleted_incidents }` | deletes all incidents + files; keeps the account |
+| DELETE `/api/account/data` | - | `{ deleted_incidents }` | deletes all incidents + files; keeps the account. Rate limited |
+| GET `/api/profile` | - | Profile | `display_name` from `profiles`; `email` from the verified auth user |
+| PATCH `/api/profile` | `{ display_name: string \| null }` | Profile | trimmed, max 80, credential guard; empty string stores null; also mirrored to auth user metadata. Rate limited |
+| DELETE `/api/account` | `{ confirm: "DELETE" }` | `{ deleted: true }` | permanent: files, incidents, profile, auth user; session cookies cleared. Writes one minimal `account_deleted` audit row first. Rate limited (3/hour) |
+| GET `/auth/confirm?token_hash&type&next` | - | 302 | not JSON. `type`: signup, invite, magiclink, recovery, email_change, email. `verifyOtp`, then redirect to `next` (same-origin relative path only; default `/dashboard`, recovery `/reset-password`). Failure: `/login?error=link_invalid` |
+| GET `/auth/callback?code&next` | - | 302 | not JSON. `exchangeCodeForSession`, same redirect rules and failure target |
 
-Rate limits (per user, in-memory): analyze 5/10 min, recovery-plan 5/10 min, complaints 8/10 min, evidence upload 20/10 min.
+Rate limits (per user; Postgres fixed windows via `public.hit_rate_limit`, in-memory fallback only when `SUPABASE_SERVICE_ROLE_KEY` is missing). Configured in one place: `LIMITS` in `src/lib/server/rate-limit.ts`. analyze 5/10 min, recovery-plan 5/10 min, complaints 8/10 min, evidence upload 20/10 min, profile update 20/10 min, account delete 3/hour, plus a shared daily AI quota of 50 AI-backed requests per user (analyze + recovery-plan + complaints). Over the limit: 429 `rate_limited` with a `Retry-After` header (seconds until the window resets).
+
+All data writes are made server-side with the service role after ownership checks; clients (including the browser Supabase client) cannot write application tables.
 
 ## Samples
 

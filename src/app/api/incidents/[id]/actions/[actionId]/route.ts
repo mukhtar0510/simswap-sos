@@ -1,8 +1,8 @@
 import type { RecoveryAction } from "@/types/domain";
 import { audit } from "@/lib/server/audit";
+import { serviceDb } from "@/lib/server/db";
 import { requireUser } from "@/lib/server/auth";
 import { COLS, getOwnedIncident, parseId, parseJson, setIncidentStatus } from "@/lib/server/incidents";
-import { canTransition } from "@/lib/incidents/status";
 import { ApiHttpError, ok, withErrors } from "@/lib/server/respond";
 import { updateActionSchema } from "@/lib/validation/api";
 
@@ -17,7 +17,7 @@ export const PATCH = withErrors(async (request, { params }: Ctx) => {
 
   const patch: Record<string, unknown> = { ...body };
   if (body.status) patch.completed_at = body.status === "completed" ? new Date().toISOString() : null;
-  const { data, error } = await supabase
+  const { data, error } = await serviceDb()
     .from("recovery_actions")
     .update(patch)
     .eq("id", actionId)
@@ -28,14 +28,10 @@ export const PATCH = withErrors(async (request, { params }: Ctx) => {
   if (error) throw error;
   if (!data) throw new ApiHttpError("not_found", "Action not found.");
 
-  // Starting work moves a fresh incident to in_progress (deterministic; only if the transition is allowed).
-  if (
-    (body.status === "in_progress" || body.status === "completed") &&
-    (incident.status === "action_required" || incident.status === "submitted") &&
-    canTransition(incident.status, "in_progress")
-  ) {
-    await setIncidentStatus(supabase, incident, "in_progress");
+  // Starting work moves an incident with an open plan (action_required) to in_progress (deterministic).
+  if ((body.status === "in_progress" || body.status === "completed") && incident.status === "action_required") {
+    await setIncidentStatus(incident, "in_progress");
   }
-  if (body.status) await audit(supabase, user.id, "action_status_changed", incident.id, { status: body.status });
+  if (body.status) await audit(user.id, "action_status_changed", incident.id, { status: body.status });
   return ok(data as unknown as RecoveryAction);
 });

@@ -63,32 +63,32 @@ function Editor({ incidentId, draft }: { incidentId: string; draft: ComplaintDra
 
   return (
     <div className="flex flex-col gap-4">
-      <p role="note" className="rounded-control border border-signal-500/50 bg-signal-950 p-3 text-sm text-ink-100">
+      <p role="note" className="rounded-control border border-accent-border bg-accent-soft p-3 text-sm text-text">
         {COMPLAINT_NOTE} SIMSwap SOS does not send it for you.
       </p>
 
       <div className="flex flex-wrap items-center gap-2">
         <ProvenanceTag provenance="ai_suggestion" />
-        <span className="text-xs text-ink-300">
+        <span className="text-xs text-text-muted">
           {reviewStatusLabels[draft.review_status]} · updated <span className="font-mono">{formatDateTime(draft.updated_at)}</span>
         </span>
       </div>
 
       {missing.length > 0 ? (
-        <div role="status" className="rounded-control border border-warning-400/50 bg-warning-950 p-3">
-          <p className="flex items-center gap-2 text-sm font-medium text-warning-400">
+        <div role="status" className="rounded-control border border-warning-border bg-warning-soft p-3">
+          <p className="flex items-center gap-2 text-sm font-medium text-warning">
             <TriangleAlert aria-hidden className="size-4" strokeWidth={1.75} />
             {missing.length} detail{missing.length === 1 ? "" : "s"} still to fill in
           </p>
-          <ul className="mt-2 list-disc pl-5 font-mono text-xs text-ink-100">
+          <ul className="mt-2 list-disc pl-5 font-mono text-xs text-text">
             {missing.map((m) => (
               <li key={m}>{m}</li>
             ))}
           </ul>
-          <p className="mt-2 text-xs text-ink-300">Replace each [MISSING: …] in the text below with the real detail, or delete the line.</p>
+          <p className="mt-2 text-xs text-text-muted">Replace each [MISSING: …] in the text below with the real detail, or delete the line.</p>
         </div>
       ) : (
-        <p className="text-sm text-success-400">No [MISSING: …] placeholders left in this draft.</p>
+        <p className="text-sm text-success">No [MISSING: …] placeholders left in this draft.</p>
       )}
 
       <Field label="Subject">{(p) => <Input value={subject} onChange={(e) => setSubject(e.target.value)} {...p} />}</Field>
@@ -98,7 +98,7 @@ function Editor({ incidentId, draft }: { incidentId: string; draft: ComplaintDra
 
       {draft.sources.length > 0 && (
         <section aria-label="Sources used">
-          <h4 className="mb-2 text-sm font-medium text-ink-100">Sources to check before you send</h4>
+          <h4 className="mb-2 text-sm font-medium text-text">Sources to check before you send</h4>
           <div className="flex flex-col gap-2">
             {draft.sources.map((s) => (
               <SourceCitation key={s.source_id} citation={s} compact />
@@ -106,7 +106,7 @@ function Editor({ incidentId, draft }: { incidentId: string; draft: ComplaintDra
           </div>
         </section>
       )}
-      <p className="text-xs text-ink-300">{AI_NOTICE}</p>
+      <p className="text-xs text-text-muted">{AI_NOTICE}</p>
 
       {update.error && <ErrorState error={update.error} title="Could not save the draft" />}
 
@@ -131,7 +131,7 @@ function Editor({ incidentId, draft }: { incidentId: string; draft: ComplaintDra
           <CheckCheck aria-hidden className="size-4" strokeWidth={1.75} />
           Mark as reviewed
         </Button>
-        <span role="status" className="text-sm text-ink-300">
+        <span role="status" className="text-sm text-text-muted">
           {msg}
         </span>
       </div>
@@ -153,7 +153,7 @@ export function ComplaintEditor({ incidentId, drafts }: { incidentId: string; dr
         <SectionTitle as="h3" className="mb-0">
           Prepare a complaint draft
         </SectionTitle>
-        <p className="text-sm text-ink-200">
+        <p className="text-sm text-text">
           Pick who the complaint is for. We write a first draft from your record, mark what is missing, and you edit it
           and submit it yourself. Do not put passwords, PINs or one-time codes in it.
         </p>
@@ -178,7 +178,7 @@ export function ComplaintEditor({ incidentId, drafts }: { incidentId: string; dr
             {create.isPending ? "Drafting…" : "Generate draft"}
           </Button>
         </div>
-        {create.error && <p role="alert" className="text-sm text-danger-500">{errorText(create.error)}</p>}
+        {create.error && <p role="alert" className="text-sm text-danger">{errorText(create.error)}</p>}
       </Card>
 
       {drafts.length > 1 && (

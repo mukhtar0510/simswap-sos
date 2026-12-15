@@ -5,7 +5,7 @@ export function Card({
   as: Tag = "div",
   ...props
 }: React.ComponentProps<"div"> & { as?: "div" | "section" | "article" | "li" }) {
-  return <Tag className={cn("rounded-card border border-ink-700 bg-ink-850 p-4 sm:p-5", className)} {...(props as object)} />;
+  return <Tag className={cn("rounded-card border border-border bg-bg shadow-card p-4 sm:p-5", className)} {...(props as object)} />;
 }
 
 export function SectionTitle({
@@ -21,7 +21,7 @@ export function SectionTitle({
 }) {
   return (
     <div className={cn("mb-3 flex flex-wrap items-center justify-between gap-2", className)}>
-      <Tag className="text-lg font-semibold text-ink-50">{children}</Tag>
+      <Tag className="text-lg font-semibold text-text">{children}</Tag>
       {action}
     </div>
   );

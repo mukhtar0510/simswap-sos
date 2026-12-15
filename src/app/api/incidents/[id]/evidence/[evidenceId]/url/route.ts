@@ -23,6 +23,6 @@ export const GET = withErrors(async (_req, { params }: Ctx) => {
   if (!row?.storage_path) throw new ApiHttpError("not_found", "No file is attached to this evidence.");
   const { data, error: signErr } = await supabase.storage.from(EVIDENCE_BUCKET).createSignedUrl(row.storage_path, EXPIRES_IN, { download: true });
   if (signErr || !data) throw signErr ?? new Error("sign failed");
-  await audit(supabase, user.id, "evidence_url_issued", incident.id, {});
+  await audit(user.id, "evidence_url_issued", incident.id, {});
   return ok({ url: data.signedUrl, expires_in: EXPIRES_IN });
 });

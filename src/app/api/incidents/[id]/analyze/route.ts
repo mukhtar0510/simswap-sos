@@ -3,9 +3,11 @@ import type { ExtractionOutput } from "@/lib/ai/schemas";
 import { redactSensitive } from "@/lib/validation/sensitive";
 import { audit } from "@/lib/server/audit";
 import { loadAiInputs, normaliseDate, toContext } from "@/lib/server/ai-context";
+import { serviceDb } from "@/lib/server/db";
 import { requireUser } from "@/lib/server/auth";
+import { sniffMime } from "@/lib/server/files";
 import { EVIDENCE_BUCKET, getOwnedIncident, loadDetail, setIncidentStatus } from "@/lib/server/incidents";
-import { LIMITS, rateLimit } from "@/lib/server/rate-limit";
+import { LIMITS, rateLimitAi } from "@/lib/server/rate-limit";
 import { ApiHttpError, ok, withErrors, type IdParams } from "@/lib/server/respond";
 import type { Confidence, IncidentSummary } from "@/types/domain";
 
@@ -33,7 +35,7 @@ interface EvResult {
 
 export const POST = withErrors(async (_req, { params }: IdParams) => {
   const { supabase, user } = await requireUser();
-  rateLimit(user.id, "analyze", LIMITS.analyze);
+  await rateLimitAi(user.id, "analyze", LIMITS.analyze);
   const incident = await getOwnedIncident(supabase, user.id, (await params).id);
 
   if (incident.status === "analyzing" && Date.now() - Date.parse(incident.updated_at) < STALE_ANALYSIS_MS) {
@@ -42,8 +44,8 @@ export const POST = withErrors(async (_req, { params }: IdParams) => {
   // Return a case the user was already working on to its own status afterwards.
   const resumeStatus = incident.status === "in_progress" || incident.status === "awaiting_response" ? incident.status : "action_required";
   const startedAt = Date.now();
-  const working = await setIncidentStatus(supabase, incident, "analyzing");
-  await audit(supabase, user.id, "analysis_started", incident.id, {});
+  const working = await setIncidentStatus(incident, "analyzing");
+  await audit(user.id, "analysis_started", incident.id, {});
 
   try {
     const { data: evRows, error: evErr } = await supabase
@@ -73,6 +75,8 @@ export const POST = withErrors(async (_req, { params }: IdParams) => {
                 const { data: blob, error } = await supabase.storage.from(EVIDENCE_BUCKET).download(ev.storage_path);
                 if (error || !blob) throw error ?? new Error("download failed");
                 const buf = new Uint8Array(await blob.arrayBuffer());
+                // Never trust the stored mime_type alone: re-sniff the bytes and skip mismatches.
+                if (sniffMime(buf) !== ev.mime_type) throw new Error("stored file does not match its recorded type");
                 if (ev.mime_type === "text/plain") text = new TextDecoder().decode(buf);
                 else bytes = buf;
               }
@@ -96,10 +100,12 @@ export const POST = withErrors(async (_req, { params }: IdParams) => {
     const failed = results.filter((r) => r.error);
     if (evidence.length > 0 && failed.length === results.length) throw failed[0].error;
 
-    // 2. Persist: replace pending facts and previously extracted timeline events (idempotent re-analysis).
-    const { error: dfErr } = await supabase.from("extracted_facts").delete().eq("incident_id", incident.id).eq("user_id", user.id).eq("review_state", "pending");
+    // 2. Persist (service role; all rows explicitly scoped to this user and incident): replace pending facts and
+    // previously extracted timeline events (idempotent re-analysis).
+    const db = serviceDb();
+    const { error: dfErr } = await db.from("extracted_facts").delete().eq("incident_id", incident.id).eq("user_id", user.id).eq("review_state", "pending");
     if (dfErr) throw dfErr;
-    const { error: deErr } = await supabase.from("incident_events").delete().eq("incident_id", incident.id).eq("user_id", user.id).eq("provenance", "extracted");
+    const { error: deErr } = await db.from("incident_events").delete().eq("incident_id", incident.id).eq("user_id", user.id).eq("provenance", "extracted");
     if (deErr) throw deErr;
     const { data: kept } = await supabase.from("extracted_facts").select("field,value,source_evidence_id").eq("incident_id", incident.id);
     const keys = new Set((kept ?? []).map((f: { field: string; value: string; source_evidence_id: string | null }) => `${f.field}|${f.value.toLowerCase()}|${f.source_evidence_id}`));
@@ -129,22 +135,22 @@ export const POST = withErrors(async (_req, { params }: IdParams) => {
       }
     }
     if (factRows.length) {
-      const { error } = await supabase.from("extracted_facts").insert(factRows);
+      const { error } = await db.from("extracted_facts").insert(factRows);
       if (error) throw error;
     }
     if (eventRows.length) {
-      const { error } = await supabase.from("incident_events").insert(eventRows);
+      const { error } = await db.from("incident_events").insert(eventRows);
       if (error) throw error;
     }
     const order: Confidence[] = ["low", "medium", "high"];
     for (const r of results) {
       if (!r.out) {
-        await supabase.from("evidence").update({ extraction_status: "failed" }).eq("id", r.ev.id).eq("user_id", user.id);
+        await db.from("evidence").update({ extraction_status: "failed" }).eq("id", r.ev.id).eq("incident_id", incident.id).eq("user_id", user.id);
         continue;
       }
       const lowest = r.out.facts.map((f) => f.confidence).sort((a, b) => order.indexOf(a) - order.indexOf(b))[0] ?? "low";
       const extractedText = r.out.extracted_text ? clean(r.out.extracted_text) : r.text ? clean(r.text).slice(0, 8000) : null;
-      await supabase
+      await db
         .from("evidence")
         .update({
           extraction_status: "needs_review",
@@ -153,6 +159,7 @@ export const POST = withErrors(async (_req, { params }: IdParams) => {
           ...(r.ev.storage_path ? { provenance: "extracted" } : {}),
         })
         .eq("id", r.ev.id)
+        .eq("incident_id", incident.id)
         .eq("user_id", user.id);
     }
 
@@ -181,19 +188,19 @@ export const POST = withErrors(async (_req, { params }: IdParams) => {
       model: aiModelId(),
       generated_at: new Date().toISOString(),
     };
-    const { error: sumErr } = await supabase.from("incidents").update({ summary }).eq("id", incident.id).eq("user_id", user.id);
+    const { error: sumErr } = await db.from("incidents").update({ summary }).eq("id", incident.id).eq("user_id", user.id);
     if (sumErr) throw sumErr;
 
-    const done = await setIncidentStatus(supabase, { ...working, status: "analyzing" }, resumeStatus);
-    await audit(supabase, user.id, "analysis_completed", incident.id, { evidence: evidence.length, facts: factRows.length, failed: failed.length });
+    const done = await setIncidentStatus({ ...working, status: "analyzing" }, resumeStatus);
+    await audit(user.id, "analysis_completed", incident.id, { evidence: evidence.length, facts: factRows.length, failed: failed.length });
     return ok(await loadDetail(supabase, done));
   } catch (err) {
     try {
-      await setIncidentStatus(supabase, { ...working, status: "analyzing" }, "failed_analysis");
+      await setIncidentStatus({ ...working, status: "analyzing" }, "failed_analysis");
     } catch {
       /* keep original error */
     }
-    await audit(supabase, user.id, "analysis_failed", incident.id, { error: (err as { code?: string })?.code ?? "internal" });
+    await audit(user.id, "analysis_failed", incident.id, { error: (err as { code?: string })?.code ?? "internal" });
     throw err;
   }
 });

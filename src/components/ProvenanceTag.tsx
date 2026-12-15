@@ -4,11 +4,11 @@ import { provenanceLabels } from "@/lib/labels";
 import { cn } from "@/lib/utils";
 
 const style: Record<Provenance, { icon: LucideIcon; cls: string }> = {
-  reported: { icon: UserRound, cls: "border-ink-600 text-prov-reported" },
-  extracted: { icon: FileSearch, cls: "border-warning-400/50 bg-warning-950 text-prov-extracted" },
-  official_source: { icon: Landmark, cls: "border-success-400/50 bg-success-950 text-prov-official" },
-  ai_suggestion: { icon: Bot, cls: "border-signal-500/50 bg-signal-950 text-prov-ai" },
-  system: { icon: Cog, cls: "border-ink-600 text-ink-300" },
+  reported: { icon: UserRound, cls: "border-border-strong bg-prov-reported-soft text-prov-reported" },
+  extracted: { icon: FileSearch, cls: "border-warning-border bg-prov-extracted-soft text-prov-extracted" },
+  official_source: { icon: Landmark, cls: "border-accent-border bg-prov-official-soft text-prov-official" },
+  ai_suggestion: { icon: Bot, cls: "border-prov-ai/30 bg-prov-ai-soft text-prov-ai" },
+  system: { icon: Cog, cls: "border-border-strong text-text-muted" },
 };
 
 /** Says where a piece of information came from. Always shown with a text label. */

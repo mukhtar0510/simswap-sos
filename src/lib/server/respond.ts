@@ -64,23 +64,47 @@ function toResponse(err: unknown): Response {
 
 type Handler<C> = (request: Request, context: C) => Promise<Response>;
 
-/** Wraps a route handler: same-origin check on mutating requests and safe error mapping. */
+function normaliseOrigin(value: string): string | null {
+  try {
+    const u = new URL(value.trim());
+    return u.protocol === "http:" || u.protocol === "https:" ? u.origin : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Allowed origins: APP_ORIGIN (comma-separated allow-list) when set, else the request's own origin. x-forwarded-host is never trusted. */
+function allowedOrigins(request: Request): string[] {
+  const configured = (process.env.APP_ORIGIN ?? "")
+    .split(",")
+    .map((o) => normaliseOrigin(o))
+    .filter((o): o is string => Boolean(o));
+  if (configured.length > 0) return configured;
+  const own = normaliseOrigin(request.url);
+  return own ? [own] : [];
+}
+
+/**
+ * CSRF defence for mutating requests (POST/PATCH/PUT/DELETE): require an Origin header that matches the
+ * allow-list, or, when Origin is absent, Sec-Fetch-Site: same-origin. Anything else is rejected.
+ */
+function isAllowedMutation(request: Request): boolean {
+  const origin = request.headers.get("origin");
+  if (origin) {
+    const o = normaliseOrigin(origin);
+    return o !== null && allowedOrigins(request).includes(o);
+  }
+  return request.headers.get("sec-fetch-site") === "same-origin";
+}
+
+const MUTATING = new Set(["POST", "PATCH", "PUT", "DELETE"]);
+
+/** Wraps a route handler: Origin check on mutating requests and safe error mapping. */
 export function withErrors<C = unknown>(handler: Handler<C>): Handler<C> {
   return async (request, context) => {
     try {
-      const method = request.method.toUpperCase();
-      if (method !== "GET" && method !== "HEAD") {
-        const origin = request.headers.get("origin");
-        const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
-        if (origin && host) {
-          let originHost = "";
-          try {
-            originHost = new URL(origin).host;
-          } catch {
-            /* invalid origin falls through to rejection */
-          }
-          if (originHost !== host) return fail("forbidden", "Cross-origin requests are not allowed.");
-        }
+      if (MUTATING.has(request.method.toUpperCase()) && !isAllowedMutation(request)) {
+        return fail("forbidden", "Cross-origin requests are not allowed.");
       }
       return await handler(request, context);
     } catch (err) {

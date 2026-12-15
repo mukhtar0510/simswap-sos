@@ -17,7 +17,7 @@ function Gate({ children }: { children: React.ReactNode }) {
 
   if (isLoading || !session) {
     return (
-      <div className="flex min-h-screen items-center justify-center text-sm text-ink-300" role="status">
+      <div className="flex min-h-screen items-center justify-center text-sm text-text-muted" role="status">
         Loading…
       </div>
     );
@@ -28,7 +28,7 @@ function Gate({ children }: { children: React.ReactNode }) {
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <Providers>
-      <Suspense fallback={<div role="status" className="p-6 text-sm text-ink-300">Loading…</div>}>
+      <Suspense fallback={<div role="status" className="p-6 text-sm text-text-muted">Loading…</div>}>
         <Gate>{children}</Gate>
       </Suspense>
     </Providers>

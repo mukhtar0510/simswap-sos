@@ -1,5 +1,6 @@
 import type { IdParams } from "@/lib/server/respond";
 import { audit } from "@/lib/server/audit";
+import { serviceDb } from "@/lib/server/db";
 import { requireUser } from "@/lib/server/auth";
 import { COLS, deleteIncidents, getOwnedIncident, loadDetail, parseJson, setIncidentStatus } from "@/lib/server/incidents";
 import { ApiHttpError, ok, withErrors } from "@/lib/server/respond";
@@ -23,15 +24,15 @@ export const PATCH = withErrors(async (request, { params }: IdParams) => {
   }
   let current: Incident = incident;
   if (status && status !== incident.status) {
-    current = await setIncidentStatus(supabase, incident, status); // validates via canTransition
-    await audit(supabase, user.id, "incident_status_changed", incident.id, { from: incident.status, to: status });
+    current = await setIncidentStatus(incident, status); // validates via canTransition
+    await audit(user.id, "incident_status_changed", incident.id, { from: incident.status, to: status });
   }
   if (Object.keys(fields).length > 0) {
     const patch: Record<string, unknown> = { ...fields };
     if ("provider_name" in patch) patch.provider_name = fields.provider_name || null;
     if ("reference_number" in patch) patch.reference_number = fields.reference_number || null;
     if ("occurred_at" in patch) patch.occurred_at_uncertain = fields.occurred_at == null;
-    const { data, error } = await supabase
+    const { data, error } = await serviceDb()
       .from("incidents")
       .update(patch)
       .eq("id", incident.id)
@@ -40,7 +41,7 @@ export const PATCH = withErrors(async (request, { params }: IdParams) => {
       .single();
     if (error) throw error;
     current = data as unknown as Incident;
-    await audit(supabase, user.id, "incident_updated", incident.id, { fields: Object.keys(fields).join(",") });
+    await audit(user.id, "incident_updated", incident.id, { fields: Object.keys(fields).join(",") });
   }
   return ok(current);
 });
@@ -48,7 +49,7 @@ export const PATCH = withErrors(async (request, { params }: IdParams) => {
 export const DELETE = withErrors(async (_req, { params }: IdParams) => {
   const { supabase, user } = await requireUser();
   const incident = await getOwnedIncident(supabase, user.id, (await params).id);
-  await deleteIncidents(supabase, user.id, [incident.id]);
-  await audit(supabase, user.id, "incident_deleted", null, {});
+  await deleteIncidents(user.id, [incident.id]);
+  await audit(user.id, "incident_deleted", null, {});
   return ok({ id: incident.id });
 });

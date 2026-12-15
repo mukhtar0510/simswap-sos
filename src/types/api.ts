@@ -17,6 +17,7 @@ import type {
   IncidentStatus,
   IncidentType,
   KnowledgeSource,
+  Profile,
   RecipientType,
   RecoveryAction,
   TimelineEvent,
@@ -150,3 +151,25 @@ export type ComplaintResponse = ApiOk<ComplaintDraft>;
 
 // GET /api/knowledge/sources?q=
 export type ListSourcesResponse = ApiOk<KnowledgeSource[]>;
+
+// GET /api/profile
+export type GetProfileResponse = ApiOk<Profile>;
+// PATCH /api/profile
+export interface UpdateProfileRequest {
+  display_name: string | null;
+}
+export type UpdateProfileResponse = ApiOk<Profile>;
+
+// DELETE /api/account  (deletes all incidents, files, profile AND the auth user; body must confirm)
+export interface DeleteAccountRequest {
+  confirm: "DELETE";
+}
+export type DeleteAccountResponse = ApiOk<{ deleted: true }>;
+
+/*
+ * Auth routes (route handlers, not JSON APIs):
+ * GET /auth/confirm?token_hash=&type=&next=   verifies email links (signup, recovery, email_change) then redirects to `next`
+ * GET /auth/callback?code=&next=              PKCE code exchange, then redirects to `next`
+ * Failures redirect to /login?error=link_invalid
+ * Sign up / sign in / reset request / password update use the Supabase browser client directly.
+ */

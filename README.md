@@ -32,4 +32,4 @@ docs/               plan, API contract, schema, AI behaviour, security, design
 ```
 
 ## Status and next steps
-See [HANDOFF.md](HANDOFF.md) for what works, what is untested, and the remaining work (Supabase, Gemini, Vercel, security items, official sources).
+See [HANDOFF.md](HANDOFF.md) for setting up Supabase, Gemini and Vercel, the security test plan, and the remaining follow-ups.

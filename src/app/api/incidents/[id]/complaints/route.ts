@@ -4,9 +4,10 @@ import { redactSensitive } from "@/lib/validation/sensitive";
 import { createComplaintSchema } from "@/lib/validation/api";
 import { audit } from "@/lib/server/audit";
 import { loadAiInputs, toContext } from "@/lib/server/ai-context";
+import { serviceDb } from "@/lib/server/db";
 import { requireUser } from "@/lib/server/auth";
 import { COLS, getOwnedIncident, parseJson } from "@/lib/server/incidents";
-import { LIMITS, rateLimit } from "@/lib/server/rate-limit";
+import { LIMITS, rateLimitAi } from "@/lib/server/rate-limit";
 import { ok, withErrors, type IdParams } from "@/lib/server/respond";
 import type { ComplaintDraft } from "@/types/domain";
 
@@ -15,7 +16,7 @@ const clean = (s: string) => redactSensitive(s).text;
 
 export const POST = withErrors(async (request, { params }: IdParams) => {
   const { supabase, user } = await requireUser();
-  rateLimit(user.id, "complaints", LIMITS.complaints);
+  await rateLimitAi(user.id, "complaints", LIMITS.complaints);
   const incident = await getOwnedIncident(supabase, user.id, (await params).id);
   const { recipient_type } = await parseJson(request, createComplaintSchema);
 
@@ -35,7 +36,7 @@ export const POST = withErrors(async (request, { params }: IdParams) => {
   });
 
   const sources = out.source_ids.map((id) => citations.find((c) => c.source_id === id)).filter((c): c is NonNullable<typeof c> => Boolean(c));
-  const { data, error } = await supabase
+  const { data, error } = await serviceDb()
     .from("complaint_drafts")
     .insert({
       incident_id: incident.id,
@@ -50,6 +51,6 @@ export const POST = withErrors(async (request, { params }: IdParams) => {
     .select(COLS.complaint)
     .single();
   if (error) throw error;
-  await audit(supabase, user.id, "complaint_drafted", incident.id, { recipient_type });
+  await audit(user.id, "complaint_drafted", incident.id, { recipient_type });
   return ok(data as unknown as ComplaintDraft, 201);
 });

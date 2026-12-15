@@ -1,12 +1,24 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { SUPABASE_ANON_KEY, SUPABASE_URL, isDemoMode } from "@/lib/supabase/config";
+import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/supabase/config";
+import { demoDecision } from "@/lib/server/demo";
 
-const PROTECTED = ["/dashboard", "/incidents", "/knowledge", "/settings"];
+const PROTECTED = ["/dashboard", "/incidents", "/knowledge", "/settings", "/reset-password"];
 
-/** Refreshes the Supabase session cookie and redirects anonymous users to /login. Skipped in demo mode. */
+/**
+ * Refreshes the Supabase session cookie and redirects anonymous users to /login.
+ * Demo mode bypasses auth, but is refused in production unless ALLOW_DEMO_IN_PRODUCTION=true (server-only env).
+ * /auth/* (email-link landing routes) is not protected: it creates the session.
+ */
 export async function proxy(request: NextRequest) {
-  if (isDemoMode()) return NextResponse.next();
+  const demo = demoDecision();
+  if (demo === "blocked") {
+    return new NextResponse("Demo mode is disabled in production. Configure Supabase or set ALLOW_DEMO_IN_PRODUCTION=true.", {
+      status: 503,
+      headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
+    });
+  }
+  if (demo === "on") return NextResponse.next();
 
   let response = NextResponse.next({ request });
   const supabase = createServerClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
@@ -29,7 +41,7 @@ export async function proxy(request: NextRequest) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.search = "";
-    url.searchParams.set("next", path);
+    url.searchParams.set("next", path + request.nextUrl.search);
     return NextResponse.redirect(url);
   }
   return response;

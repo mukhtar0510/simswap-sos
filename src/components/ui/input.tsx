@@ -2,9 +2,9 @@ import { useId } from "react";
 import { cn } from "@/lib/utils";
 
 const control =
-  "w-full min-h-11 rounded-control border border-ink-600 bg-ink-900 px-3 text-base text-ink-100 " +
-  "placeholder:text-ink-400 transition-colors duration-150 ease-out hover:border-ink-500 " +
-  "disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-danger-500";
+  "w-full min-h-11 rounded-control border border-control-border bg-bg px-3 text-base text-text " +
+  "placeholder:text-text-subtle transition-colors duration-150 ease-out hover:border-text-muted focus-visible:border-accent " +
+  "disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-danger";
 
 export function Input({ className, ...props }: React.ComponentProps<"input">) {
   return <input className={cn(control, className)} {...props} />;
@@ -44,18 +44,18 @@ export function Field({
   const describedBy = [hint ? `${id}-hint` : null, error ? `${id}-err` : null].filter(Boolean).join(" ") || undefined;
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
-      <label htmlFor={id} className="text-sm font-medium text-ink-100">
+      <label htmlFor={id} className="text-sm font-medium text-text">
         {label}
-        {optional && <span className="ml-1 font-normal text-ink-400">(optional)</span>}
+        {optional && <span className="ml-1 font-normal text-text-subtle">(optional)</span>}
       </label>
       {hint && (
-        <p id={`${id}-hint`} className="text-xs text-ink-300">
+        <p id={`${id}-hint`} className="text-xs text-text-muted">
           {hint}
         </p>
       )}
       {children({ id, "aria-describedby": describedBy, "aria-invalid": error ? true : undefined })}
       {error && (
-        <p id={`${id}-err`} role="alert" className="text-sm text-danger-500">
+        <p id={`${id}-err`} role="alert" className="text-sm text-danger">
           {error}
         </p>
       )}

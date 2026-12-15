@@ -19,9 +19,9 @@ import {
 } from "@/types/domain";
 
 const statusCls: Record<DependencyStatus, string> = {
-  not_checked: "text-ink-300",
-  secured: "text-success-400",
-  needs_attention: "text-warning-400",
+  not_checked: "text-text-muted",
+  secured: "text-success",
+  needs_attention: "text-warning",
 };
 
 export function IdentityDependencyMap({ incidentId, items }: { incidentId: string; items: IdentityDependency[] }) {
@@ -45,8 +45,8 @@ export function IdentityDependencyMap({ incidentId, items }: { incidentId: strin
 
   return (
     <div className="flex flex-col gap-6">
-      <p className="flex gap-2 rounded-card border border-ink-700 bg-ink-850 p-4 text-sm text-ink-200">
-        <Info aria-hidden className="mt-0.5 size-4 shrink-0 text-signal-400" strokeWidth={1.75} />
+      <p className="flex gap-2 rounded-card border border-border bg-surface p-4 text-sm text-text">
+        <Info aria-hidden className="mt-0.5 size-4 shrink-0 text-accent-strong" strokeWidth={1.75} />
         <span>
           {IDENTITY_NOTE} List services that send codes or alerts to this number, so you can decide what to review first.
           Add service names only. {NO_SECRETS}
@@ -77,7 +77,7 @@ export function IdentityDependencyMap({ incidentId, items }: { incidentId: strin
       </Card>
 
       {items.length === 0 && (
-        <p className="text-sm text-ink-300">Nothing listed yet. Start with the services you would miss most.</p>
+        <p className="text-sm text-text-muted">Nothing listed yet. Start with the services you would miss most.</p>
       )}
 
       {DEPENDENCY_GROUPS.map((g) => {
@@ -92,10 +92,10 @@ export function IdentityDependencyMap({ incidentId, items }: { incidentId: strin
               {inGroup.map((d) => (
                 <li
                   key={d.id}
-                  className="flex flex-col gap-3 rounded-card border border-ink-700 bg-ink-850 p-3 sm:flex-row sm:items-center sm:justify-between"
+                  className="flex flex-col gap-3 rounded-card border border-border bg-surface p-3 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div className="min-w-0">
-                    <p className="break-words text-sm font-medium text-ink-50">{d.service_name}</p>
+                    <p className="break-words text-sm font-medium text-text">{d.service_name}</p>
                     <p className={cn("text-xs", statusCls[d.status])}>{dependencyStatusLabels[d.status]}</p>
                   </div>
                   <div className="flex items-center gap-2">
@@ -124,7 +124,7 @@ export function IdentityDependencyMap({ incidentId, items }: { incidentId: strin
           </section>
         );
       })}
-      <p className="text-xs text-ink-400">
+      <p className="text-xs text-text-subtle">
         &quot;Recovery steps done&quot; is your own note. SIMSwap SOS cannot check whether an account is safe.
       </p>
     </div>

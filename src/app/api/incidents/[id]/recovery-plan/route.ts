@@ -5,9 +5,10 @@ import { getRecoveryTemplates } from "@/lib/incidents/recovery-templates";
 import { retrieveSources, termsForIncident } from "@/lib/knowledge/retrieve";
 import { audit } from "@/lib/server/audit";
 import { loadAiInputs, toContext } from "@/lib/server/ai-context";
+import { serviceDb } from "@/lib/server/db";
 import { requireUser } from "@/lib/server/auth";
 import { COLS, getOwnedIncident, setIncidentStatus } from "@/lib/server/incidents";
-import { LIMITS, rateLimit } from "@/lib/server/rate-limit";
+import { LIMITS, rateLimitAi } from "@/lib/server/rate-limit";
 import { ok, withErrors, type IdParams } from "@/lib/server/respond";
 import { AiError } from "@/lib/ai/errors";
 import type { RecoveryAction } from "@/types/domain";
@@ -16,7 +17,7 @@ export const maxDuration = 60;
 
 export const POST = withErrors(async (_req, { params }: IdParams) => {
   const { supabase, user } = await requireUser();
-  rateLimit(user.id, "recovery-plan", LIMITS.recoveryPlan);
+  await rateLimitAi(user.id, "recovery-plan", LIMITS.recoveryPlan);
   const incident = await getOwnedIncident(supabase, user.id, (await params).id);
 
   const templates = getRecoveryTemplates(incident.incident_type);
@@ -55,7 +56,7 @@ export const POST = withErrors(async (_req, { params }: IdParams) => {
 
   const fresh = planned.filter((p) => !keptKeys.has(p.template_key));
   if (fresh.length) {
-    const { error } = await supabase.from("recovery_actions").insert(
+    const { error } = await serviceDb().from("recovery_actions").insert(
       fresh.map((p, i) => ({
         incident_id: incident.id,
         user_id: user.id,
@@ -73,11 +74,11 @@ export const POST = withErrors(async (_req, { params }: IdParams) => {
     if (error) throw error;
   }
   if (replaceIds.length) {
-    const { error } = await supabase.from("recovery_actions").delete().eq("user_id", user.id).in("id", replaceIds);
+    const { error } = await serviceDb().from("recovery_actions").delete().eq("user_id", user.id).eq("incident_id", incident.id).in("id", replaceIds);
     if (error) throw error;
   }
-  if (incident.status === "submitted") await setIncidentStatus(supabase, incident, "action_required");
-  await audit(supabase, user.id, "recovery_plan_generated", incident.id, { actions: fresh.length, sources: citations.length, ai_fallback: aiFallback });
+  if (incident.status === "submitted") await setIncidentStatus(incident, "action_required");
+  await audit(user.id, "recovery_plan_generated", incident.id, { actions: fresh.length, sources: citations.length, ai_fallback: aiFallback });
 
   const { data, error } = await supabase.from("recovery_actions").select(COLS.action).eq("incident_id", incident.id).order("sort_order");
   if (error) throw error;
