@@ -29,7 +29,15 @@
 ## Fixed in the hardening pass
 S1 and M2 (direct writes skipping API checks), S2 (shared rate limiting plus daily AI quota), S3 (CSP), S4 (Origin required and compared to `APP_ORIGIN`), S5 (audit insert revoked, writes checked), S6 (no `.or()` string building in knowledge search), S7 (full account deletion), audit error handling, the dead `submitted` branch, status compare-and-swap (two concurrent requests cannot both win a transition), and `/reset-password` protection.
 
+## Public privacy and FAQ pages (2026-12-16)
+- `src/app/(legal)/privacy/page.tsx` was rewritten on 2026-12-16. It covers account data, incident records, evidence files, AI-generated material, minimal activity records, office portal records, storage (Supabase private storage, Vercel, office tables separate, customer incident records not visible to office staff), Gemini processing, demo-mode browser storage, sharing, deletion, cookies, security and the not-legal-advice limit.
+- `src/app/(legal)/faq/page.tsx` is new. It answers common questions about the upload feature and limits (PNG/JPEG/WebP/PDF/TXT, 4 MB, 25 per case, large images shrunk in browser), AI labels and wording, demo mode, privacy, the separate office portal, payment details and starting an account.
+- `src/components/SiteFooter.tsx` links Privacy Policy, Terms of Use, FAQ and the office staff sign in. The home page links FAQ from the header and body.
+- `/privacy` and `/terms` still show the "Draft — have this reviewed before public launch" note. Retention periods, backup retention and contact details remain placeholders and must be filled in before public launch. The FAQ is not a legal draft and does not show that note.
+
 ## Remaining / known limitations
+- The privacy policy and terms are still drafts that need legal review; support contact and retention periods are not final.
+- Dark mode contrast was checked by token ratios and source review, not by a full browser screenshot pass of every page.
 - The CSP still allows `'unsafe-inline'` scripts (Next inline bootstrap). TODO: nonce-based CSP via the proxy.
 - Direct `incidents` UPDATE by the user remains possible for the eight granted columns (own data, DB CHECK constraints apply, but the credential guard does not). Revoke that grant too if you want zero direct writes.
 - Uploads are limited to 4 MB because they pass through the Vercel function. Signed direct uploads would lift this (not built).

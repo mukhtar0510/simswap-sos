@@ -55,8 +55,8 @@ export function PrivacySection() {
         </li>
         <li>It does not contact your provider, bank or regulator. You submit anything yourself.</li>
         <li>
-          When you ask for analysis, the text and files of that incident are sent to Google Gemini from our server. AI
-          output may be incomplete.
+          When you ask AI for a summary, checklist or complaint draft, the text and files of that incident are sent to
+          Google Gemini from our server. AI-generated output can be incomplete or wrong.
         </li>
         {session?.demo && <li>Demo mode: everything here is fictional and stored only in this browser.</li>}
       </ul>
@@ -64,6 +64,10 @@ export function PrivacySection() {
         Read the full{" "}
         <Link href="/privacy" className="text-accent-strong underline underline-offset-2">
           Privacy Policy
+        </Link>{" "}
+        and the{" "}
+        <Link href="/faq" className="text-accent-strong underline underline-offset-2">
+          FAQ
         </Link>
         .
       </p>

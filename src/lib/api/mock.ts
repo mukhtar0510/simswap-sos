@@ -643,7 +643,7 @@ export async function generateRecoveryPlan(incidentId: string): Promise<Recovery
     ),
     mk(
       7,
-      "Prepare a complaint draft and submit it yourself",
+      "Generate a complaint draft, change it and submit it yourself",
       "If your provider's response is not enough, you can prepare a written complaint. Check the cited source for the official complaint channel.",
       ["Your record from the evidence tab and timeline", "Any provider reference number"],
       "normal",

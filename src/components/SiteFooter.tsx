@@ -11,6 +11,9 @@ export function SiteFooter({ className }: { className?: string }) {
         <Link href="/terms" className="inline-flex min-h-11 items-center text-accent-strong underline-offset-2 hover:underline">
           Terms of Use
         </Link>
+        <Link href="/faq" className="inline-flex min-h-11 items-center text-accent-strong underline-offset-2 hover:underline">
+          FAQ
+        </Link>
         <Link href="/office/login" className="inline-flex min-h-11 items-center text-accent-strong underline-offset-2 hover:underline">
           SIM office staff sign in
         </Link>

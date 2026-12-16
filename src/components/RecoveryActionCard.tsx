@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CircleAlert, CircleCheck } from "lucide-react";
+import { CircleAlert, CircleCheck, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, Select, Textarea } from "@/components/ui/input";
 import { SourceCitation } from "@/components/SourceCitation";
@@ -55,6 +55,7 @@ export function RecoveryActionCard({
           </span>
         )}
         {!action.source && <ProvenanceTag provenance="ai_suggestion" />}
+        {dirty && <ProvenanceTag provenance="reported" label="Changed by you" icon={Pencil} />}
       </div>
 
       <h3 className={cn("mt-2 text-base font-semibold", done ? "text-text-muted" : "text-text")}>{action.title}</h3>

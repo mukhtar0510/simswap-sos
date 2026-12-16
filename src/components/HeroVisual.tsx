@@ -8,7 +8,7 @@ import { TiltCard } from "@/components/TiltCard";
  */
 export function HeroVisual() {
   return (
-    <div className="hero-visual relative mx-auto w-full max-w-sm px-2 py-6">
+    <div className="hero-visual relative mx-auto w-full max-w-sm px-2 py-14">
       {/* Signal rings */}
       <div className="hero-orbit" aria-hidden>
         <span className="hero-orbit-dot" />
@@ -21,13 +21,13 @@ export function HeroVisual() {
       />
 
       {/* Floating chips */}
-      <div className="hero-float hero-float-b glass absolute -left-2 top-2 z-20 flex items-center gap-2 rounded-card px-3 py-2 sm:-left-8">
+      <div className="hero-float hero-float-b glass absolute left-0 top-0 z-20 flex items-center gap-2 rounded-card px-3 py-2 sm:-left-6">
         <span className="flex size-7 items-center justify-center rounded-control bg-accent-soft text-accent-strong">
           <ShieldCheck aria-hidden className="size-4" strokeWidth={1.75} />
         </span>
         <span className="text-xs font-medium text-text">Evidence kept private</span>
       </div>
-      <div className="hero-float glass absolute -right-2 bottom-10 z-20 flex items-center gap-2 rounded-card px-3 py-2 sm:-right-6">
+      <div className="hero-float glass absolute -bottom-4 right-0 z-20 flex items-center gap-2 rounded-card px-3 py-2 sm:-right-6">
         <span className="flex size-7 items-center justify-center rounded-control bg-prov-ai-soft text-prov-ai">
           <ListChecks aria-hidden className="size-4" strokeWidth={1.75} />
         </span>

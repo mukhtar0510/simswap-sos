@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Pencil, RotateCw, X } from "lucide-react";
+import { Bot, Check, Pencil, X } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, SectionTitle } from "@/components/ui/card";
 import { Field, Input, Select } from "@/components/ui/input";
@@ -38,30 +39,34 @@ function FactRow({ fact, incidentId, evidenceName }: { fact: ExtractedFact; inci
   const [value, setValue] = useState(fact.corrected_value ?? fact.value);
   const shown = fact.review_state === "corrected" ? (fact.corrected_value ?? fact.value) : fact.value;
   const stateText = {
-    pending: "Needs your review",
-    accepted: "Accepted",
-    corrected: "Corrected by you",
-    rejected: "Rejected",
+    pending: "Needs your check",
+    accepted: "Accepted by you",
+    corrected: "Changed by you",
+    rejected: "Rejected by you",
   }[fact.review_state];
 
   return (
     <li className="surface-card lift rounded-card p-4">
       <div className="flex flex-wrap items-center gap-2">
         <h4 className="text-sm font-medium text-text-muted">{factFieldLabel(fact.field)}</h4>
-        <ProvenanceTag provenance={fact.review_state === "pending" ? "extracted" : "reported"} />
+        {fact.review_state === "corrected" ? (
+          <ProvenanceTag provenance="reported" label="Changed by you" icon={Pencil} />
+        ) : (
+          <ProvenanceTag provenance="extracted" />
+        )}
         <ConfidenceTag confidence={fact.confidence} />
       </div>
       <p className={`mt-1 break-words text-base ${fact.review_state === "rejected" ? "text-text-subtle line-through" : "text-text"}`}>
         {shown}
       </p>
-      {fact.review_state === "corrected" && <p className="text-xs text-text-subtle">Originally read as: {fact.value}</p>}
+      {fact.review_state === "corrected" && <p className="text-xs text-text-subtle">AI originally read: {fact.value}</p>}
       <p className="mt-1 text-xs text-text-muted">
         {evidenceName ? `From evidence: ${evidenceName}` : "No evidence linked"} · {stateText}
       </p>
 
       {editing ? (
         <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-end">
-          <Field label="Corrected value" className="flex-1">
+          <Field label="Your change" className="flex-1">
             {(p) => <Input value={value} onChange={(e) => setValue(e.target.value)} {...p} />}
           </Field>
           <Button
@@ -74,7 +79,7 @@ function FactRow({ fact, incidentId, evidenceName }: { fact: ExtractedFact; inci
               )
             }
           >
-            Save correction
+            Save change
           </Button>
           <Button variant="ghost" onClick={() => setEditing(false)}>
             Cancel
@@ -90,9 +95,9 @@ function FactRow({ fact, incidentId, evidenceName }: { fact: ExtractedFact; inci
             <Check aria-hidden className="size-4" strokeWidth={1.75} />
             Accept
           </Button>
-          <Button onClick={() => setEditing(true)} aria-label={`Correct ${factFieldLabel(fact.field)}`}>
+          <Button onClick={() => setEditing(true)} aria-label={`Change ${factFieldLabel(fact.field)}`}>
             <Pencil aria-hidden className="size-4" strokeWidth={1.75} />
-            Correct
+            Change
           </Button>
           <Button
             disabled={review.isPending || fact.review_state === "rejected"}
@@ -130,8 +135,8 @@ export function OverviewTab({ detail }: { detail: IncidentDetail }) {
         <SectionTitle
           action={
             <Button variant={s ? "secondary" : "primary"} onClick={() => analyze.mutate()} loading={processing} disabled={processing}>
-              {!processing && s && <RotateCw aria-hidden className="size-4" strokeWidth={1.75} />}
-              {processing ? "Analyzing your record…" : s ? "Run analysis again" : "Run analysis"}
+              {!processing && <Bot aria-hidden className="size-4" strokeWidth={1.75} />}
+              {processing ? "Generating with AI…" : s ? "Generate again" : "Generate summary with AI"}
             </Button>
           }
         >
@@ -141,8 +146,8 @@ export function OverviewTab({ detail }: { detail: IncidentDetail }) {
         {failed && !processing && (
           <ErrorState
             className="mb-3"
-            title="Analysis did not finish"
-            error={analyze.error ?? new Error("The last analysis did not complete. Your record is unchanged.")}
+            title="AI summary did not finish"
+            error={analyze.error ?? new Error("The last AI run did not complete. Your record is unchanged.")}
             onRetry={() => analyze.mutate()}
           />
         )}
@@ -169,14 +174,19 @@ export function OverviewTab({ detail }: { detail: IncidentDetail }) {
                 ))}
               </ul>
             )}
-            <p className="text-xs text-text-muted">{AI_NOTICE}</p>
+            <Alert variant="info" role="note">
+              <Bot aria-hidden />
+              <AlertTitle>Generated by AI · check before you rely on it</AlertTitle>
+              <AlertDescription>{AI_NOTICE}</AlertDescription>
+            </Alert>
           </Card>
         ) : (
           !failed && (
             <Card>
               <p className="text-sm text-text">
-                No summary yet. Running analysis reads your evidence, lists details for you to review, and summarizes what
-                is reported, what is uncertain and what is missing. It does not confirm a SIM replacement.
+                No summary yet. Generate a summary with AI from your notes and evidence. It will list details for you to
+                check and show what is reported, uncertain or missing. AI can be wrong, and this does not confirm a SIM
+                replacement.
               </p>
             </Card>
           )
@@ -185,17 +195,17 @@ export function OverviewTab({ detail }: { detail: IncidentDetail }) {
 
       <section aria-labelledby="facts">
         <SectionTitle>
-          <span id="facts">Extracted details to review ({facts.length})</span>
+          <span id="facts">Facts AI read from your files ({facts.length})</span>
         </SectionTitle>
         {facts.length === 0 ? (
           <p className="text-sm text-text-muted">
-            Nothing extracted yet. After you add evidence and run analysis, details such as dates and reference numbers
-            appear here for you to accept, correct or reject.
+            No AI-read facts yet. Add evidence and generate a summary. Details such as dates and reference numbers will
+            appear here for you to accept, change or reject.
           </p>
         ) : (
           <>
             <p className="mb-3 text-sm text-text-muted">
-              These were read from your evidence and may be wrong. Nothing is used until you accept or correct it.
+              AI read these from your evidence. They may be wrong. Nothing is used until you accept, change or reject it.
             </p>
             <ul className="flex flex-col gap-3">
               {facts.map((f) => (

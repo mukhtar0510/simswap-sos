@@ -8,7 +8,7 @@ export default function LegalLayout({ children }: { children: React.ReactNode })
   return (
     <div className="flex min-h-screen flex-col">
       <header className="sticky top-0 z-30 px-4 pt-3 sm:px-6">
-        <div className="glass mx-auto flex w-full max-w-4xl items-center justify-between rounded-sheet px-4 py-2">
+        <div className="site-header glass-strong mx-auto flex w-full max-w-4xl items-center justify-between rounded-sheet px-4 py-2 shadow-menu">
           <Brand />
           <div className="flex items-center gap-2">
             <ThemeToggle />

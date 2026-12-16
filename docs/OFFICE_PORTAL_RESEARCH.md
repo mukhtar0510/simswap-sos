@@ -81,6 +81,10 @@ Roles: `agent`, `supervisor`, `office_admin`. Office IDs come from the seed / `s
 
 4. No new environment variables are needed beyond the existing Supabase variables. In production, do not enable demo mode for the real deployment; if you deploy a pitch demo without Supabase keys, set `ALLOW_DEMO_IN_PRODUCTION=true` and `NEXT_PUBLIC_DEMO_MODE=true` on a separate project.
 
+## Shared UI note (2026-12-16)
+
+The customer app now uses shadcn Badge and Alert primitives with shared semantic tokens. The office portal keeps its own stylesheet (`src/app/office/office.css`) and its own `.of-*` classes. It does not import the customer shadcn components. The shared dark-mode contrast fixes live in `src/app/globals.css` (the customer theme); the office portal has its own light palette and was audited separately in section 11 of `HANDOFF.md`.
+
 ## Audit notes (2026-12-16)
 - CSS: muted small-text and placeholder colours were darkened to pass 4.5:1; input/button borders use a stronger border for 3:1 UI contrast; unused classes and variables removed; mobile layout shows status, assignment and verification before the message thread; sticky top bar has backdrop blur.
 - Hooks/functions: stale case-load responses are ignored with a request counter; the new-case form validates required fields before calling the API/demo store; demo validation and credential checks match the server; saved demo session/data stay in memory when `localStorage` is blocked.

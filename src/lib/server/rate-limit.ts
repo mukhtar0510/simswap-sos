@@ -77,7 +77,7 @@ export async function rateLimitAi(userId: string, bucket: string, opts: RateLimi
     await rateLimit(userId, "ai-daily", LIMITS.aiDaily);
   } catch (e) {
     if (e instanceof ApiHttpError && e.code === "rate_limited") {
-      throw new ApiHttpError("rate_limited", "You have reached today's limit for AI-assisted actions. Please try again tomorrow.", 429, e.retryAfterSec);
+      throw new ApiHttpError("rate_limited", "You have reached today's limit for AI actions. Please try again tomorrow.", 429, e.retryAfterSec);
     }
     throw e;
   }

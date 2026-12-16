@@ -1,62 +1,75 @@
 # Design system
 
-Tokens live in `src/app/globals.css` (Tailwind v4 `@theme`). Use only the semantic names below, never raw hex in components. Changing the look means changing a value in `:root`, nothing else.
+Tokens live in `src/app/globals.css` (Tailwind v4 `@theme`). Use only the semantic names below, never raw hex in components. Changing the look means changing a value in `:root` or `html[data-theme="dark"]`, nothing else.
 
 ## Decisions
 - **User and job:** someone who thinks their number was taken over, under stress. Each screen has one next step.
 - **Character:** calm, exact, accountable. Not an alarmist security dashboard, not a trading terminal.
-- **Theme:** light. White page, bluish-black ink and primary buttons, one green accent. `color-scheme: light`.
+- **Theme:** light and dark. The default is light: white page, bluish-black ink and primary buttons, one green accent. Dark mode uses the same semantic tokens with darker values and is selected by the `data-theme="dark"` attribute on `<html>` (not the OS media query). `@custom-variant dark` maps shadcn `dark:` utilities to that attribute.
 - **Type:** IBM Plex Sans for everything; IBM Plex Mono for case IDs, references, dates and model IDs. Scale 12 / 14 / 16 / 20 / 28 / 40.
-- **Radius by role:** controls 6px, cards 10px, sheets and dialogs 14px.
+- **Radius by role:** controls 6px, cards 12px, sheets and dialogs 16px, shadcn badges are full pills.
 - **Shadow by role (sparing):** cards `shadow-card`, menus `shadow-menu`, dialogs `shadow-dialog`. Nothing else casts a shadow.
-- **Icons:** lucide-react only, one stroke weight (1.75). The brand mark is a SIM-card outline (`components/Brand.tsx`).
+- **Icons:** lucide-react only, one stroke weight (1.75). The brand mark is a SIM-card outline (`components/Brand.tsx`). No sparkles icon for AI; use `Bot`.
 - **Motion:** 150-250ms ease-out on state changes only. Reduced motion is respected globally.
+- **UI primitives:** shadcn (`components.json`, style `new-york`). `src/components/ui/badge.tsx` and `src/components/ui/alert.tsx` are shadcn components using `cn` (`clsx` + `tailwind-merge`) and `class-variance-authority`. The existing button, card, input, dialog and tabs primitives keep their project API and semantic classes. `Alert` adds `info`, `warning` and `success` variants next to shadcn's `default` and `destructive`.
 
 ## Tokens
-Utility names follow Tailwind v4: `--color-surface` gives `bg-surface`, `border-surface`, `text-surface`.
 
-| Token | Value | Use |
-|---|---|---|
-| `bg` | `#ffffff` | Page background, cards, menus |
-| `surface` | `#f7f8fa` | Sidebar, quiet panels |
-| `surface-2` | `#f1f3f7` | Hover fill, progress track, counters |
-| `border` | `#e4e7ee` | Hairlines, card borders |
-| `border-strong` | `#c3c9d6` | Secondary button and tag borders, dashed empty states |
-| `control-border` | `#7f8899` | Input borders (3.57:1 on white) |
-| `text` | `#0e1626` | Headings and body |
-| `text-muted` | `#4a5568` | Secondary text |
-| `text-subtle` | `#5f6779` | Placeholders, captions, mono metadata |
-| `primary` / `primary-hover` / `on-primary` | `#111a2e` / `#1f2d4d` / `#ffffff` | Primary button |
-| `accent` | `#0c7d46` | Focus ring, progress fill, active nav bar, checkmarks, brand mark, text on white and `surface` |
-| `accent-strong` | `#0a6a3a` | Links, text on `accent-soft` |
-| `accent-soft` / `accent-border` | `#e8f6ee` / `#a9d8bd` | Active nav fill, selected option, info chips |
-| `danger` / `danger-soft` / `danger-border` | `#b42318` / `#fdeceb` / `#f1b7b2` | Urgent, destructive, errors |
-| `warning` / `warning-soft` / `warning-border` | `#8a5a00` / `#fdf4e3` / `#ecd29a` | Uncertain, needs review |
-| `success` / `success-soft` / `success-border` | green family (`accent-strong`, `accent-soft`, `accent-border`) | Done, saved |
-| `prov-reported` (+ `-soft`) | `#3d4757` on `#eceff4` | Provenance: Reported |
-| `prov-extracted` (+ `-soft`) | `#8a5a00` on `#fdf4e3` | Provenance: Extracted |
-| `prov-official` (+ `-soft`) | `#0a6a3a` on `#e8f6ee` | Provenance: Official source |
-| `prov-ai` (+ `-soft`) | `#3a4a80` on `#eceffa` | Provenance: AI suggestion |
-| `overlay` | ink at 45% | Dialog backdrop |
+Utility names follow Tailwind v4: `--color-surface` gives `bg-surface`, `border-surface`, `text-surface`. Shadcn aliases map to the same tokens: `primary-foreground` -> `on-primary`, `card` -> `surface`, `card-foreground` / `foreground` -> `text`, `secondary` / `muted` -> `surface-2`, `muted-foreground` -> `text-muted`, `accent-foreground` -> `on-primary`, `destructive` -> `danger`, `input` -> `control-border`, `ring` -> `accent`.
+
+| Token | Light value | Dark value | Use |
+|---|---|---|---|
+| `bg` | `#ffffff` | `#0a0f17` | Page background, cards, menus |
+| `surface` | `#f7f8fa` | `#101824` | Sidebar, quiet panels |
+| `surface-2` | `#f1f3f7` | `#16202f` | Hover fill, progress track, counters |
+| `border` | `#e4e7ee` | `#2a384e` | Hairlines, card borders |
+| `border-strong` | `#c3c9d6` | `#667792` | Tag borders, dashed empty states (3.92:1 on dark surface) |
+| `control-border` | `#7f8899` | `#8c9bb4` | Input and control borders (3.57:1 light, 6.33:1 dark) |
+| `text` | `#0e1626` | `#e9eff8` | Headings and body |
+| `text-muted` | `#4a5568` | `#aeb9ca` | Secondary text |
+| `text-subtle` | `#5f6779` | `#909db1` | Placeholders, captions, mono metadata |
+| `primary` / `primary-hover` / `on-primary` | `#111a2e` / `#1f2d4d` / `#ffffff` | `#e9eff8` / `#ffffff` / `#0a0f17` | Primary button |
+| `accent` | `#0c7d46` | `#3ecf86` | Focus ring, progress fill, active nav bar, checkmarks, brand mark |
+| `accent-strong` | `#0a6a3a` | `#6ee0a4` | Links, text on `accent-soft` |
+| `accent-soft` / `accent-border` | `#e8f6ee` / `#a9d8bd` | `#102c1e` / `#235f41` | Active nav fill, selected option, info chips |
+| `danger` / `danger-soft` / `danger-border` | `#b42318` / `#fdeceb` / `#f1b7b2` | `#ff8f84` / `#3a1512` / `#7d332c` | Urgent, destructive, errors |
+| `warning` / `warning-soft` / `warning-border` | `#8a5a00` / `#fdf4e3` / `#ecd29a` | `#ffd27a` / `#33270f` / `#6b511f` | Uncertain, needs review |
+| `success` / `success-soft` / `success-border` | green family (`accent-strong`, `accent-soft`, `accent-border`) | green family | Done, saved |
+| `prov-reported` (+ `-soft`) | `#3d4757` on `#eceff4` | `#c3cdda` on `#1a2331` | Provenance: Typed by you |
+| `prov-extracted` (+ `-soft`) | `#8a5a00` on `#fdf4e3` | `#ffd27a` on `#33270f` | Provenance: Read by AI |
+| `prov-official` (+ `-soft`) | `#0a6a3a` on `#e8f6ee` | `#6ee0a4` on `#102c1e` | Provenance: Official source |
+| `prov-ai` (+ `-soft`) | `#3a4a80` on `#eceffa` | `#b4c0ff` on `#1c2340` | Provenance: Generated by AI |
+| `overlay` | ink at 45% | black at 65% | Dialog backdrop |
 
 Green is the only accent. There is no blue.
 
+## Dark mode rules
+- `.glass-strong` must use dark glass tokens (`html[data-theme="dark"] .glass-strong`); without that override the light gradient stayed white under light text. This was the main dark-mode contrast bug and is fixed. Its gradient is now 98% to 94% opaque in light mode and 98% to 96% opaque in dark mode. Sticky page headers also use `.site-header`, which gives the header pill a solid background so scrolled buttons and text never show through (light `#ffffff`; dark gradient `#121b29` to `#0d141f`).
+- `html` and `body` use `overflow-x: clip` to stop decorative orbit/orb shapes from causing horizontal scroll on small screens.
+- `.surface-card` in dark mode uses a soft white inset highlight (`rgb(255 255 255 / 0.06)`), not the light-mode 0.9 white line.
+- `.tilt-glare` is dimmer in dark mode; `.btn-secondary` border uses `control-border` in both themes.
+- `.glass-ink` stays a dark panel with white text in both themes.
+
 ## Buttons
 - **Primary:** `primary` fill, `on-primary` text. One per screen.
-- **Secondary:** white, `border-strong` border, `text`.
+- **Secondary:** white (dark gradient in dark mode), `control-border` border, `text`.
 - **Ghost:** text only, `surface-2` on hover.
 - **Danger:** white, `danger` border and text. Destructive actions always ask for confirmation; account deletion needs `DELETE` typed.
 
 ## Contrast (WCAG AA, text 4.5:1, UI boundaries 3:1)
-`text` on white 18.1; `text-muted` on white 7.5, on `surface-2` 6.8; `text-subtle` on white 5.7, on `surface-2` 5.1; `on-primary` on `primary` 17.3, on `primary-hover` 14.2; `accent` on white 5.2, on `surface` 4.9, on `accent-soft` 4.7; `accent-strong` on `accent-soft` 6.0; `danger` on white 6.6, on `danger-soft` 5.8; `warning` on `warning-soft` 5.4; provenance text on its soft fill 5.4 to 8.1; `control-border` on white 3.57.
+Light: `text` on white 18.1; `text-muted` on white 7.5, on `surface-2` 6.8; `text-subtle` on white 5.7, on `surface-2` 5.1; `on-primary` on `primary` 17.3, on `primary-hover` 14.2; `accent` on white 5.2, on `surface` 4.9, on `accent-soft` 4.7; `accent-strong` on `accent-soft` 6.0; `danger` on white 6.6, on `danger-soft` 5.8; `warning` on `warning-soft` 5.4; provenance text on its soft fill 5.4 to 8.1; `control-border` on white 3.57.
+
+Dark: `text` on `bg` 16.61, on `surface` 15.42; `text-muted` on `surface` 8.99, on `surface-2` 8.26; `text-subtle` on `surface` 6.49, on `surface-2` 5.96; `control-border` on `surface` 6.33; `border-strong` on `surface` 3.92; `accent-strong` on `accent-soft` 9.18; `accent` on `bg` 9.58; `danger` on `danger-soft` 7.34; `warning` on `warning-soft` 10.26; provenance text on its soft fill 8.74 to 9.83.
 
 ## Signature details
-1. **Provenance tags.** Every fact or piece of guidance says where it came from: Reported (by you), Extracted (needs review), Official source, AI suggestion. Colour plus an icon plus a text label, never colour alone. AI is a restrained slate-indigo, not a highlight.
+1. **Provenance tags (shadcn `Badge`).** Every fact or piece of guidance says where it came from: **Typed by you** (`reported`), **Read by AI** (`extracted`), **Changed by you** (shown when you correct an AI detail or draft), **Official source** (`official_source`), **Generated by AI** (`ai_suggestion`) and **System**. Colour plus an icon plus a text label plus a `title` hint, never colour alone. AI is a restrained slate-indigo, not a highlight.
 2. **Case-file header.** Mono case ID (e.g. `SOS-7F3A`), status, confirmation label and opened date, with the line "This report is based on the information you provided. It does not independently confirm a SIM replacement."
+3. **AI notices (shadcn `Alert`).** Generated summaries, checklists and complaint drafts show an `info` Alert with a `Bot` icon, title and safety text. AI wording says "Generated by AI", "Read by AI", "Generate with AI" and "Changed by you"; it does not claim certainty.
+4. **Home page.** Hero with case-file visual, interactive step-by-step demo (`components/home/DemoWalkthrough.tsx`), image/file upload explanation with limits and safety warning, provenance legend, safety limits and links to FAQ and Privacy.
 
 ## Depth, glass and motion (restrained)
 - **Ambient background:** fixed, decorative wash (green/ink tints at low alpha), masked grid, slow colour orbs and rotating signal rings (`components/AmbientBackground.tsx`). Must stay subtle so text keeps AA contrast.
-- **Glass is an accent, never the main surface:** `.glass` / `.glass-strong` for the shell (sidebar, header, mobile nav), hero, dialogs, tabs and quiet panels; content cards use `.surface-card` (white, hairline, layered shadow). `.glass-ink` is the one dark contrast panel.
+- **Glass is an accent, never the main surface:** `.glass` / `.glass-strong` for the shell (sidebar, header, mobile nav), hero, dialogs, tabs and quiet panels; content cards use `.surface-card` (card gradient, hairline, layered shadow). `.glass-ink` is the one dark contrast panel.
 - **3D:** `components/TiltCard.tsx` tilts cards under the pointer with a soft glare (mouse only, disabled for reduced motion). The landing case-file hero uses a layered CSS 3D stack.
 - **2D motion:** `animate-rise` entrance (with short stagger), `progress-fill` shimmer, floating chips, pulsing status dot. 150–300 ms ease-out; all disabled under `prefers-reduced-motion`.
 - **Surfaces still use semantic tokens**, one green accent, lucide icons only.
@@ -65,4 +78,4 @@ Green is the only accent. There is no blue.
 Purple-to-blue or pink gradients, glass as the main content surface, neon glows, "aurora" blobs behind text, emoji as icons, sparkles for AI, the generic three-card feature grid, "Supercharge / Unlock" hero copy, fake stats or testimonials, and any wording that claims detection, reversal, securing accounts or guaranteed recovery.
 
 ## Accessibility
-WCAG AA contrast, visible focus ring (`accent`, 2px, 2px offset), 44px tap targets, works at 360px wide. Form errors use `role="alert"` and are tied to fields with `aria-describedby`. Strength hints and status use text, not colour alone.
+WCAG AA contrast, visible focus ring (`accent`, 2px, 2px offset), 44px tap targets, works at 360px wide. Form errors use `role="alert"` and are tied to fields with `aria-describedby`. Strength hints and status use text, not colour alone. The demo step buttons use `aria-current="step"` and the preview is a labelled live region.

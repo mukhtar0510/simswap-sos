@@ -207,8 +207,8 @@ export function EvidenceUploader({ incidentId, evidence }: { incidentId: string;
             Add a screenshot or file
           </SectionTitle>
           <p className="text-sm leading-6 text-text-muted">
-            Upload a screenshot of a chat, an email or a provider message. The AI reads the text for you — no need to
-            copy and paste messages by hand.
+            Upload a screenshot of a chat, an email or a provider message. AI reads the text and creates details for
+            you to check, so you do not need to copy and paste messages by hand.
           </p>
         </div>
         <p role="note" className="flex gap-2 rounded-control border border-warning-border bg-warning-soft p-3 text-sm text-warning">
@@ -396,7 +396,10 @@ export function EvidenceUploader({ incidentId, evidence }: { incidentId: string;
                     <p className="break-words text-sm font-medium text-text">{e.file_name ?? "Note"}</p>
                     <p className="mt-1 whitespace-pre-wrap break-words text-sm text-text">{e.description}</p>
                     <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <ProvenanceTag provenance={e.provenance} />
+                      <ProvenanceTag
+                        provenance={e.provenance}
+                        label={e.provenance === "reported" && e.file_name ? "Added by you" : undefined}
+                      />
                       <span className="text-xs text-text-muted">{extractionStatusLabels[e.extraction_status]}</span>
                       {e.extraction_confidence && <ConfidenceTag confidence={e.extraction_confidence} />}
                       {e.size_bytes !== null && <span className="font-mono text-xs text-text-subtle">{formatBytes(e.size_bytes)}</span>}

@@ -122,10 +122,10 @@ mukhtar0510 will send you the API key privately.
 - App-side limits are in `LIMITS` in `src/lib/server/rate-limit.ts`. That includes 50 AI-backed requests per user per day.
 
 Test in this order and fix `src/lib/ai/gemini.ts` where it breaks:
-1. Run analysis on a case with only a text note.
+1. Generate a summary with AI on a case with only a text note.
 2. Add a fictional PNG screenshot, then a PDF. These are sent as `inlineData`.
 3. Structured output: the adapter sends a JSON Schema built from Zod via `responseJsonSchema`. If the model rejects nullable `anyOf` fields, simplify `src/lib/ai/schemas.ts`, but keep the Zod check on the reply.
-4. Lower `AI_TIMEOUT_MS` in `src/lib/ai/config.ts` to something tiny and confirm the case goes to "Analysis failed" and "Run analysis again" recovers it. Put the value back afterwards.
+4. Lower `AI_TIMEOUT_MS` in `src/lib/ai/config.ts` to something tiny and confirm the case goes to "Analysis failed" and "Generate again" recovers it. Put the value back afterwards.
 
 **Done when:** analysis, recovery checklist and complaint draft all work with the real model, and a bad reply shows the retry state instead of an error page.
 
@@ -179,7 +179,7 @@ Demo mode runs the whole UI on fictional data kept in the browser, with no login
 4. `getPublicUrl` on the `evidence` bucket must not serve files.
 5. Send POST/PATCH/DELETE to the API from another origin and with no `Origin` header. Expect 403.
 6. Upload a 5 MB image and expect a clear "maximum 4 MB" message.
-7. Hit "Run analysis" repeatedly and expect a "try again in N seconds" message.
+7. Hit "Generate summary with AI" repeatedly and expect a "try again in N seconds" message.
 8. Delete account: the user disappears from Authentication → Users, the files are gone from storage, and a minimal `account_deleted` audit row remains.
 9. In production, the `sb-*` cookies are `Secure` and `SameSite=Lax`.
 10. Office portal: sign in as a customer account and open `/office/dashboard` and `/api/office/me`; both must fail (403 on the API). As a staff user of office A, try to read or update an office B case by id; expect 404. Directly through Supabase with a staff token, try to insert/update any office table; all writes must fail. With an office staff token, try to select `public.incidents`; it must return no rows.
@@ -187,8 +187,8 @@ Demo mode runs the whole UI on fictional data kept in the browser, with no login
 ## 10. Decisions you two need to make
 
 - **Audit retention.** Minimal audit rows (user id, event name, time) are kept after account deletion. Choose a period, fill in `[RETENTION_PERIOD - OWNER TO DECIDE]` in `docs/SECURITY_AND_PRIVACY.md`, and add a scheduled cleanup (Supabase cron) to match.
-- **Legal pages.** `/privacy` and `/terms` are honest drafts marked "Draft — have this reviewed before public launch". Get them reviewed, then remove the draft note.
-- **Support contact.** Add a real support email to the footer and the legal pages.
+- **Legal pages.** `/privacy` (rewritten 2026-12-16) and `/terms` are honest drafts marked "Draft — have this reviewed before public launch". Get them reviewed, fill in the backup retention and contact placeholders, then remove the draft note. `/faq` is written and does not show the draft note.
+- **Support contact.** Add a real support email to the footer, FAQ and legal pages.
 
 ## 11. CSS, hooks and function audit (2026-12-16)
 
@@ -201,7 +201,21 @@ Fixes made in the office portal and customer evidence dialog:
 
 Still not verified: the migration and real staff auth against a live Supabase project; the full browser demo flow (login → claim → message → verify) in a real browser; and a visual check of the office dashboard/workspace on mobile and desktop. Run those before launch.
 
-## 12. Smaller follow-ups
+## 12. Home page, shadcn UI, provenance wording and public pages (2026-12-16)
+
+What changed:
+- **shadcn setup:** added `components.json` (style `new-york`, Tailwind v4, aliases to `@/components` and `@/lib/utils`) and dependencies `class-variance-authority`, `clsx`, `tailwind-merge` and `@radix-ui/react-slot`. Added `src/components/ui/badge.tsx` and `src/components/ui/alert.tsx` as shadcn components. `src/lib/utils.ts` `cn()` now uses `clsx` + `tailwind-merge`. `Alert` has extra `info`, `warning` and `success` variants that use the project tokens. Existing button/card/input/dialog/tabs keep their API so the rest of the app does not change. Do not re-install the `cn` or `radix-ui` packages that an earlier CLI run added; the checked setup uses the standard packages above.
+- **Dark mode contrast:** `.glass-strong` had a hard-coded light gradient and stayed white behind light text in dark mode. Added `html[data-theme="dark"] .glass-strong` with dark glass tokens, plus dark `.surface-card` inset highlight and `.tilt-glare` overrides. Dark `--border-strong` is now `#667792` (3.92:1 on surface) and `--control-border` is `#8c9bb4` (6.33:1). Secondary buttons use `border-control-border`. Added `@custom-variant dark` driven by `data-theme` and shadcn token aliases (`primary-foreground`, `card`, `muted`, `destructive`, `ring`, etc.) in `src/app/globals.css`. After viewing headless screenshots, made `.glass-strong` 98%–96% opaque so scrolled text does not show through the sticky header, moved the hero floating chips so they do not cover case-file text, and added `overflow-x: clip` on `html`/`body` to remove mobile horizontal overflow from decorative shapes.
+- **Provenance UI and wording:** `ProvenanceTag` now uses shadcn `Badge` with an icon, label and hover hint. Labels are Typed by you, Read by AI, Changed by you, Official source, Generated by AI and System (stored provenance values are unchanged). Overview facts: corrected facts show Changed by you and "AI originally read: …"; accepted/read facts show Read by AI; review states are Needs your check / Accepted by you / Changed by you / Rejected by you. Evidence files show Added by you; typed notes show Typed by you. The complaint editor shows Generated by AI plus Changed by you while there are unsaved edits. Recovery action notes also show Changed by you while edited. AI summaries, checklists and complaint drafts use shadcn `Alert` notices. Buttons and headings now say Generate summary with AI, Generate again, Generate checklist with AI, Generate draft with AI, and Facts AI read from your files. `AI_NOTICE` and `COMPLAINT_NOTE` in `src/lib/copy.ts` were reworded; the safety meaning is the same.
+- **Home page (`src/app/page.tsx`):** new interactive demo (`src/components/home/DemoWalkthrough.tsx`) with 7 steps, an image/file upload section (accepted types, 4 MB, 25 per case, drag/drop/paste, large images shrunk, AI reads and you check, private storage, upload warning, demo-mode image limit), a provenance legend, safety limits, and FAQ/privacy links. The demo CTA shows only when `isDemoMode()` is true. No fake stats or proof claims.
+- **Public pages:** added `/faq` (`src/app/(legal)/faq/page.tsx`) and rewrote `/privacy` (`src/app/(legal)/privacy/page.tsx`). `LegalPage` now accepts `eyebrow` and `draft` props; FAQ uses `draft={false}`, privacy/terms still show the legal draft note. Updated terms wording for the new labels. Footer now links Privacy Policy, Terms of Use, FAQ and the office staff sign in.
+- **Docs updated:** `docs/DESIGN.md` (dark tokens and ratios, shadcn rules, provenance names), `docs/AI_BEHAVIOUR.md` (UI labels and wording table), `docs/SECURITY_AND_PRIVACY.md` (privacy/FAQ pages and placeholders), `docs/MASTER_PLAN.md` (implementation note), `README.md` and this file.
+
+Checks run after these changes: `node --experimental-strip-types scripts/selfcheck.mjs`, `npx tsc --noEmit`, `npm run lint`, `npm run build` (see the commit or final message for results). Pages checked with HTTP requests: `/`, `/faq`, `/privacy`, `/terms`, `/login`, `/office/login`.
+
+**Screenshot review follow-up (2026-12-16):** the home page header pill let scrolled content (the "Open the demo" button) show through in light and dark mode. Added a solid `.site-header` background in `globals.css` and applied it to the home and legal layout headers. Re-checked home screenshots at 1280px (light, dark, upload section) and 390px dark: the header no longer shows content behind it, and there is no horizontal overflow. `npx tsc --noEmit`, `npm run build` and `scripts/selfcheck.mjs` pass; `npm run lint` hung with no output on this machine (Node 26), so re-run it on Node 22. Still not done: a full browser screenshot review of every page and at 360px; real Supabase/Gemini checks.
+
+## 13. Smaller follow-ups
 
 - Evidence `extraction_status` never moves to `reviewed`. Set it once all facts from that file are reviewed, or add a PATCH route.
 - There's no "View file" button for evidence yet. The signed-URL route exists: `GET /api/incidents/:id/evidence/:evidenceId/url`.
@@ -210,7 +224,16 @@ Still not verified: the migration and real staff auth against a live Supabase pr
 - Tests: add vitest for `canTransition`, `detectSensitive`, the Zod AI schemas and `src/lib/incidents/recovery-merge.ts`, plus one Playwright run of the sign-up → incident → complaint journey.
 - Error monitoring: add Sentry or Vercel's built-in logs and alerts before launch.
 
-## 13. Ground rules
+## 14. Bug scan and deployment prep (2026-12-16)
+
+- Fixed a duplicate `id="provenance"` on the home page (the section and its heading shared one id, which broke `aria-labelledby`). The heading is now `provenance-heading`.
+- Added `engines.node >= 22` to `package.json` to match the README and the Vercel setting.
+- Removed the temporary screenshot helper and screenshot PNGs from the repo root; the working tree now holds only source, config and docs.
+- Checked that no `.env*` file other than `.env.example` is tracked and that no API keys are in the source.
+- Confirmed `.gitignore` covers `node_modules`, `.next`, `.env*`, `.vercel`, `*.tsbuildinfo` and `next-env.d.ts`.
+- Deploy checklist for Vercel: set the variables from section 5 in Production and Preview, set Node.js to 22+, then build with `npm run build`. For the demo deployment, make a separate project with `NEXT_PUBLIC_DEMO_MODE=true`, `ALLOW_DEMO_IN_PRODUCTION=true` and no Supabase keys.
+
+## 15. Ground rules
 
 - Never commit `.env.local`, keys, or real personal data. Demo data stays fictional.
 - Don't change `src/types/domain.ts` or `src/types/api.ts` without telling the other person; both sides depend on them.
