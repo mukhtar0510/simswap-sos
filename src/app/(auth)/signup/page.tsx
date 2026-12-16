@@ -1,9 +1,22 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { SignUpForm } from "@/components/auth/SignUpForm";
 
 export const metadata: Metadata = { title: "Create account" };
 
-export default async function SignupPage({ searchParams }: { searchParams: Promise<{ next?: string | string[] }> }) {
+type SignupPageProps = {
+  searchParams: Promise<{ next?: string | string[] }>;
+};
+
+export default function SignupPage({ searchParams }: SignupPageProps) {
+  return (
+    <Suspense fallback={<p role="status" className="text-sm text-text-muted">Loading…</p>}>
+      <SignupContent searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function SignupContent({ searchParams }: SignupPageProps) {
   const { next } = await searchParams;
   return <SignUpForm next={typeof next === "string" ? next : undefined} />;
 }
