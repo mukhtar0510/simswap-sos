@@ -41,9 +41,10 @@ export async function proxy(request: NextRequest) {
   const isProtected = isOffice || PROTECTED.some((p) => path === p || path.startsWith(p + "/"));
   if (!data.user && isProtected) {
     const url = request.nextUrl.clone();
+    const next = path + request.nextUrl.search;
     url.pathname = isOffice ? "/office/login" : "/login";
     url.search = "";
-    url.searchParams.set("next", path + request.nextUrl.search);
+    if (!isOffice) url.searchParams.set("next", next);
     return NextResponse.redirect(url);
   }
   return response;

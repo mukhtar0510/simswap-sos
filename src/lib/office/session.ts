@@ -7,6 +7,9 @@ import { findOfficeById, getProvider } from "./catalog";
  */
 const KEY = "sos.office.session.v2";
 
+/** Fallback when localStorage is blocked (private mode or privacy settings). */
+let memorySession: DemoSession | null = null;
+
 export const OFFICE_DEMO_PASSWORD = "office-demo-2026";
 
 export interface DemoSession {
@@ -42,24 +45,31 @@ export function demoNameFromEmail(email: string): string {
     .join(" ");
 }
 
+function validSession(value: unknown): DemoSession | null {
+  const data = value as Partial<DemoSession> | null;
+  if (!data || typeof data !== "object") return null;
+  const provider = getProvider(data.provider_id);
+  const selection = findOfficeById(data.office_id);
+  const email = typeof data.email === "string" ? data.email.trim() : "";
+  if (!provider || !selection || selection.provider.id !== provider.id || !/^\S+@\S+\.\S+$/.test(email)) return null;
+  return {
+    provider_id: provider.id,
+    office_id: selection.branch.id,
+    email,
+    signed_in_at: typeof data.signed_in_at === "string" ? data.signed_in_at : new Date().toISOString(),
+  };
+}
+
 export function getDemoSession(): DemoSession | null {
   if (typeof window === "undefined") return null;
   try {
     const raw = window.localStorage.getItem(KEY);
-    if (!raw) return null;
-    const data = JSON.parse(raw) as Partial<DemoSession>;
-    const provider = getProvider(data.provider_id);
-    const selection = findOfficeById(data.office_id);
-    const email = typeof data.email === "string" ? data.email.trim() : "";
-    if (!provider || !selection || selection.provider.id !== provider.id || !/^\S+@\S+\.\S+$/.test(email)) return null;
-    return {
-      provider_id: provider.id,
-      office_id: selection.branch.id,
-      email,
-      signed_in_at: typeof data.signed_in_at === "string" ? data.signed_in_at : new Date().toISOString(),
-    };
+    if (!raw) return memorySession;
+    const session = validSession(JSON.parse(raw));
+    if (session) memorySession = session;
+    return session ?? memorySession;
   } catch {
-    return null;
+    return memorySession;
   }
 }
 
@@ -72,15 +82,17 @@ export function setDemoSession(providerId: OfficeProviderId, officeId: string, e
     email: email.trim().toLowerCase(),
     signed_in_at: new Date().toISOString(),
   };
+  memorySession = session;
   try {
     window.localStorage.setItem(KEY, JSON.stringify(session));
   } catch {
-    /* storage may be blocked; the portal keeps the session in memory for this visit */
+    /* storage blocked: the in-memory session lasts for this visit */
   }
   return session;
 }
 
 export function clearDemoSession(): void {
+  memorySession = null;
   try {
     window.localStorage.removeItem(KEY);
   } catch {

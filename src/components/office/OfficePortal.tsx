@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -113,6 +113,7 @@ export function OfficePortal() {
   const [assigneeFilter, setAssigneeFilter] = useState<AssigneeFilter>("all");
   const [signingOut, setSigningOut] = useState(false);
   const [resetNotice, setResetNotice] = useState<string | null>(null);
+  const detailRequest = useRef(0);
 
   useEffect(() => {
     let active = true;
@@ -175,6 +176,7 @@ export function OfficePortal() {
   }
 
   async function openCase(id: string) {
+    const reqId = ++detailRequest.current;
     setView("queue");
     setSelectedCaseId(id);
     setDetail(null);
@@ -182,18 +184,22 @@ export function OfficePortal() {
     setDetailLoading(true);
     try {
       const d = await getOfficeCase(id);
+      if (reqId !== detailRequest.current) return;
       setDetail(d);
     } catch (err) {
+      if (reqId !== detailRequest.current) return;
       setDetailError(err instanceof OfficeApiError ? err.message : "Could not load this case. Try again.");
     } finally {
-      setDetailLoading(false);
+      if (reqId === detailRequest.current) setDetailLoading(false);
     }
   }
 
   function closeCase() {
+    detailRequest.current += 1;
     setSelectedCaseId(null);
     setDetail(null);
     setDetailError(null);
+    setDetailLoading(false);
   }
 
   function goTo(next: View) {
@@ -227,6 +233,7 @@ export function OfficePortal() {
   }
 
   function handleCreated(d: OfficeCaseDetail) {
+    detailRequest.current += 1;
     setCases((prev) => mergeCase(prev, d.case));
     setView("queue");
     setSelectedCaseId(d.case.id);
@@ -791,17 +798,37 @@ function NewCaseForm({
     e.preventDefault();
     if (busy) return;
     setError(null);
-    if (detectSensitive([customerName, summary, evidence, customerEmail].filter(Boolean).join("\n")).blocking) {
+    const name = customerName.trim();
+    const phone = customerPhone.trim();
+    const email = customerEmail.trim().toLowerCase();
+    const text = summary.trim();
+    if (name.length < 2) {
+      setError("Enter the customer name.");
+      return;
+    }
+    if (!/^[+\d][\d\s()-]{6,23}$/.test(phone)) {
+      setError("Enter a valid phone number.");
+      return;
+    }
+    if (email && (email.length > 200 || !/^\S+@\S+\.\S+$/.test(email))) {
+      setError("Enter a valid email address.");
+      return;
+    }
+    if (text.length < 5) {
+      setError("Add a short description of the report.");
+      return;
+    }
+    if (detectSensitive([name, text, evidence, email].filter(Boolean).join("\n")).blocking) {
       setError(SENSITIVE_BLOCK_MESSAGE);
       return;
     }
     const body: CreateOfficeCaseRequest = {
-      customer_name: customerName.trim(),
-      customer_phone: customerPhone.trim(),
-      customer_email: customerEmail.trim() ? customerEmail.trim().toLowerCase() : null,
+      customer_name: name,
+      customer_phone: phone,
+      customer_email: email ? email : null,
       incident_type: incidentType,
       priority,
-      summary: summary.trim(),
+      summary: text,
       evidence_summary: evidence.trim() ? evidence.trim() : null,
     };
     setBusy(true);

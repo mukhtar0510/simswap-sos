@@ -405,7 +405,14 @@ export function EvidenceUploader({ incidentId, evidence }: { incidentId: string;
                       </span>
                     </div>
                   </div>
-                  <Button variant="ghost" onClick={() => setToDelete(e)} aria-label={`Remove ${e.file_name ?? "note"}`}>
+                  <Button
+                    variant="ghost"
+                    onClick={() => {
+                      del.reset();
+                      setToDelete(e);
+                    }}
+                    aria-label={`Remove ${e.file_name ?? "note"}`}
+                  >
                     <Trash2 aria-hidden className="size-4" strokeWidth={1.75} />
                   </Button>
                 </div>
@@ -425,7 +432,7 @@ export function EvidenceUploader({ incidentId, evidence }: { incidentId: string;
             <Button
               variant="danger"
               loading={del.isPending}
-              onClick={() => toDelete && del.mutate(toDelete.id, { onSettled: () => setToDelete(null) })}
+              onClick={() => toDelete && del.mutate(toDelete.id, { onSuccess: () => setToDelete(null) })}
             >
               Remove evidence
             </Button>

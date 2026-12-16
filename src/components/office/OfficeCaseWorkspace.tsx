@@ -358,7 +358,14 @@ export function OfficeCaseWorkspace({
                   {detail.messages.map((m) => (
                     <article key={m.id} className={cn("of-message", m.direction === "inbound" && "of-message-inbound")}>
                       <div className="of-message-head">
-                        <span className="of-badge of-badge-normal">{officeDirectionLabels[m.direction]}</span>
+                        <span
+                          className={cn(
+                            "of-badge",
+                            m.direction === "inbound" ? "of-badge-inbound" : "of-badge-outbound",
+                          )}
+                        >
+                          {officeDirectionLabels[m.direction]}
+                        </span>
                         <span className="of-subtle">
                           {officeChannelLabels[m.channel]} · {formatDateTime(m.created_at)}
                         </span>

@@ -81,6 +81,11 @@ Roles: `agent`, `supervisor`, `office_admin`. Office IDs come from the seed / `s
 
 4. No new environment variables are needed beyond the existing Supabase variables. In production, do not enable demo mode for the real deployment; if you deploy a pitch demo without Supabase keys, set `ALLOW_DEMO_IN_PRODUCTION=true` and `NEXT_PUBLIC_DEMO_MODE=true` on a separate project.
 
+## Audit notes (2026-12-16)
+- CSS: muted small-text and placeholder colours were darkened to pass 4.5:1; input/button borders use a stronger border for 3:1 UI contrast; unused classes and variables removed; mobile layout shows status, assignment and verification before the message thread; sticky top bar has backdrop blur.
+- Hooks/functions: stale case-load responses are ignored with a request counter; the new-case form validates required fields before calling the API/demo store; demo validation and credential checks match the server; saved demo session/data stay in memory when `localStorage` is blocked.
+- Customer app: the evidence delete dialog stays open on error so the error text is visible.
+
 ## Not built yet / limits
 - No live customer incident sharing or sync back to the customer app yet; office cases are separate records.
 - No realtime updates, file/evidence viewer, export, or shift handover.

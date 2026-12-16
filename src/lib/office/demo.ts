@@ -19,6 +19,7 @@ import type {
   RecordOfficeVerificationRequest,
   UpdateOfficeCaseRequest,
 } from "@/types/office";
+import { SENSITIVE_BLOCK_MESSAGE, detectSensitive } from "../validation/sensitive";
 import { findOfficeById } from "./catalog";
 import { OfficeApiError } from "./errors";
 import {
@@ -49,6 +50,9 @@ import {
 
 const DB_KEY = "sos.office.demo.v2";
 
+/** Fallback when localStorage is blocked (private mode or privacy settings). */
+let memoryDb: DemoDb | null = null;
+
 interface DemoOfficeData {
   cases: OfficeCase[];
   messages: OfficeCaseMessage[];
@@ -74,6 +78,15 @@ function uid(): string {
 
 function nowIso(): string {
   return new Date().toISOString();
+}
+
+const PHONE_RE = /^[+\d][\d\s()-]{6,23}$/;
+const EMAIL_RE = /^\S+@\S+\.\S+$/;
+
+function guardSensitiveText(...values: Array<string | null | undefined>): void {
+  if (values.some((v) => v && detectSensitive(v).blocking)) {
+    throw new OfficeApiError("validation_error", SENSITIVE_BLOCK_MESSAGE, 400);
+  }
 }
 
 function meFromSession(session: DemoSession): OfficeMe | null {
@@ -480,19 +493,25 @@ function loadDb(): DemoDb {
     const raw = window.localStorage.getItem(DB_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as DemoDb;
-      if (parsed && parsed.version === 2 && parsed.offices && typeof parsed.offices === "object") return parsed;
+      if (parsed && parsed.version === 2 && parsed.offices && typeof parsed.offices === "object") {
+        memoryDb = parsed;
+        return parsed;
+      }
     }
+    if (memoryDb) return memoryDb;
   } catch {
-    /* fall through to a fresh demo database */
+    if (memoryDb) return memoryDb;
   }
-  return { version: 2, offices: {} };
+  memoryDb = { version: 2, offices: {} };
+  return memoryDb;
 }
 
 function saveDb(db: DemoDb): void {
+  memoryDb = db;
   try {
     window.localStorage.setItem(DB_KEY, JSON.stringify(db));
   } catch {
-    /* storage may be blocked; changes stay in memory for this visit */
+    /* storage blocked: the in-memory demo data lasts for this visit */
   }
 }
 
@@ -602,6 +621,28 @@ export function demoGetCase(caseId: string): OfficeCaseDetail {
 
 export function demoCreateCase(body: CreateOfficeCaseRequest): OfficeCaseDetail {
   const me = requireMe();
+  const customerName = body.customer_name.trim();
+  const customerPhone = body.customer_phone.trim();
+  const customerEmail = body.customer_email ? body.customer_email.trim().toLowerCase() : null;
+  const summary = body.summary.trim();
+  const evidence = body.evidence_summary?.trim() || null;
+  if (customerName.length < 2 || customerName.length > 120) {
+    throw new OfficeApiError("validation_error", "Enter the customer name.", 400);
+  }
+  if (!PHONE_RE.test(customerPhone)) {
+    throw new OfficeApiError("validation_error", "Enter a valid phone number.", 400);
+  }
+  if (customerEmail && (customerEmail.length > 200 || !EMAIL_RE.test(customerEmail))) {
+    throw new OfficeApiError("validation_error", "Enter a valid email address.", 400);
+  }
+  if (summary.length < 5 || summary.length > 4000) {
+    throw new OfficeApiError("validation_error", "Add a short description of the report.", 400);
+  }
+  if (evidence && evidence.length > 1000) {
+    throw new OfficeApiError("validation_error", "Evidence summary is too long.", 400);
+  }
+  guardSensitiveText(customerName, customerEmail, summary, evidence);
+
   const db = loadDb();
   const data = db.offices[me.office.id] ?? seedOffice(me.office);
   db.offices[me.office.id] = data;
@@ -616,14 +657,14 @@ export function demoCreateCase(body: CreateOfficeCaseRequest): OfficeCaseDetail 
     id,
     case_ref: `CASE-${maxRef + 1}`,
     office_id: me.office.id,
-    customer_name: body.customer_name.trim(),
-    customer_phone: body.customer_phone.trim(),
-    customer_email: body.customer_email,
+    customer_name: customerName,
+    customer_phone: customerPhone,
+    customer_email: customerEmail,
     incident_type: body.incident_type,
     priority: body.priority,
     status: "new",
-    summary: body.summary.trim(),
-    evidence_summary: body.evidence_summary,
+    summary,
+    evidence_summary: evidence,
     assignee_id: null,
     assignee_name: null,
     verification_decision: "none",
@@ -766,8 +807,14 @@ export function demoAddMessage(caseId: string, body: CreateOfficeMessageRequest)
   if (body.direction === "inbound" && body.await_reply) {
     throw new OfficeApiError("validation_error", "await_reply only applies to outbound messages", 400);
   }
+  const subject = body.subject?.trim() || null;
   const text = body.body.trim();
+  if (subject && subject.length > 200) {
+    throw new OfficeApiError("validation_error", "Subject is too long.", 400);
+  }
   if (!text) throw new OfficeApiError("validation_error", "Write the message.", 400);
+  if (text.length > 4000) throw new OfficeApiError("validation_error", "Message is too long.", 400);
+  guardSensitiveText(subject, text);
   const now = nowIso();
 
   data.messages.push({
@@ -775,7 +822,7 @@ export function demoAddMessage(caseId: string, body: CreateOfficeMessageRequest)
     case_id: caseId,
     direction: body.direction,
     channel: body.channel,
-    subject: body.subject,
+    subject,
     body: text,
     author_staff_id: me.staff.id,
     author_name: me.staff.full_name,
@@ -824,6 +871,8 @@ export function demoAddNote(caseId: string, body: CreateOfficeNoteRequest): Offi
   const kase = getCaseOrThrow(data, caseId);
   const text = body.body.trim();
   if (!text) throw new OfficeApiError("validation_error", "Write a note.", 400);
+  if (text.length > 4000) throw new OfficeApiError("validation_error", "Note is too long.", 400);
+  guardSensitiveText(text);
   const now = nowIso();
 
   data.notes.push({
@@ -858,6 +907,11 @@ export function demoRecordVerification(caseId: string, body: RecordOfficeVerific
   if (existingConclusive && !canAssignOthers(me.staff.role)) {
     throw new OfficeApiError("forbidden", "Only a supervisor or office admin can change a recorded verification decision.", 403);
   }
+  const note = body.note?.trim() || null;
+  if (note && note.length > 2000) {
+    throw new OfficeApiError("validation_error", "Verification note is too long.", 400);
+  }
+  guardSensitiveText(note);
 
   const now = nowIso();
   const oldStatus = kase.status;
@@ -866,7 +920,7 @@ export function demoRecordVerification(caseId: string, body: RecordOfficeVerific
   kase.verification_checked_biometrics = body.checked_biometrics;
   kase.verification_checked_form = body.checked_form;
   kase.verification_checked_proxy = body.checked_proxy;
-  kase.verification_note = body.note;
+  kase.verification_note = note;
   kase.verified_by = me.staff.id;
   kase.verified_by_name = me.staff.full_name;
   kase.verified_at = now;
@@ -911,6 +965,7 @@ export function demoRecordVerification(caseId: string, body: RecordOfficeVerific
 }
 
 export function demoReset(): void {
+  memoryDb = { version: 2, offices: {} };
   try {
     window.localStorage.removeItem(DB_KEY);
   } catch {

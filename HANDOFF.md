@@ -2,7 +2,7 @@
 
 For: @Highbee007
 From: mukhtar0510
-Last updated: 2026-12-15
+Last updated: 2026-12-16
 
 The app code is done: the light theme, sign-up with email confirmation, password reset, account settings, account deletion, the incident workflow, the API, security hardening and the Gemini adapter. What's left is connecting the real services and checking everything against them. **You own Supabase, the Gemini key setup, and the Vercel deployment.** Work through this file top to bottom. Each section ends with what "done" means.
 
@@ -190,7 +190,18 @@ Demo mode runs the whole UI on fictional data kept in the browser, with no login
 - **Legal pages.** `/privacy` and `/terms` are honest drafts marked "Draft — have this reviewed before public launch". Get them reviewed, then remove the draft note.
 - **Support contact.** Add a real support email to the footer and the legal pages.
 
-## 11. Smaller follow-ups
+## 11. CSS, hooks and function audit (2026-12-16)
+
+Fixes made in the office portal and customer evidence dialog:
+- Office CSS: raised text contrast on muted small text and placeholders, darkened input borders to meet 3:1, removed unused rules and variables, enabled backdrop blur on the sticky top bar, and moved status/assignment/verification above the communication thread on narrow screens. The workspace badge now uses the inbound/outbound styles that already existed.
+- Office hooks: fixed a stale-response race in `OfficePortal` where an older case load could overwrite a newer selected case. Added client-side required checks to the new-case form (the form has `noValidate`, and demo mode did not validate empty fields).
+- Demo mode: added in-memory fallbacks for the session and demo database when `localStorage` is blocked, plus matching validation and credential checks in the demo backend.
+- Customer evidence dialog: a failed evidence delete now keeps the dialog open so the error is visible. The trash button resets an old error before opening.
+- Office redirect: `/office/dashboard` redirect no longer adds an unused `next` query parameter.
+
+Still not verified: the migration and real staff auth against a live Supabase project; the full browser demo flow (login → claim → message → verify) in a real browser; and a visual check of the office dashboard/workspace on mobile and desktop. Run those before launch.
+
+## 12. Smaller follow-ups
 
 - Evidence `extraction_status` never moves to `reviewed`. Set it once all facts from that file are reviewed, or add a PATCH route.
 - There's no "View file" button for evidence yet. The signed-URL route exists: `GET /api/incidents/:id/evidence/:evidenceId/url`.
@@ -199,7 +210,7 @@ Demo mode runs the whole UI on fictional data kept in the browser, with no login
 - Tests: add vitest for `canTransition`, `detectSensitive`, the Zod AI schemas and `src/lib/incidents/recovery-merge.ts`, plus one Playwright run of the sign-up → incident → complaint journey.
 - Error monitoring: add Sentry or Vercel's built-in logs and alerts before launch.
 
-## 12. Ground rules
+## 13. Ground rules
 
 - Never commit `.env.local`, keys, or real personal data. Demo data stays fictional.
 - Don't change `src/types/domain.ts` or `src/types/api.ts` without telling the other person; both sides depend on them.

@@ -19,6 +19,8 @@ The separate **telecom office staff portal** is at `/office/login` (desk at `/of
 
 Checks: `npm run lint`, `npx tsc --noEmit`, `npm run build`, `node --experimental-strip-types scripts/selfcheck.mjs`.
 
+The office portal uses its own stylesheet (`src/app/office/office.css`) and API namespace. Demo data and the demo staff session fall back to memory when the browser blocks `localStorage` (private mode). See `HANDOFF.md` section 11 for the CSS, hooks and function audit, and the remaining live checks.
+
 ## Layout
 ```
 src/app/            pages; src/app/api/** route handlers (customer + /api/office/**)
