@@ -43,12 +43,26 @@ function normalise(err: unknown, aborted: boolean): AiError {
 
 let client: GoogleGenAI | null = null;
 function getClient(): GoogleGenAI {
-  client ??= new GoogleGenAI({ apiKey: getGeminiApiKey() });
+  client ??= new GoogleGenAI({
+    apiKey: getGeminiApiKey(),
+    httpOptions: { retryOptions: { attempts: 2, httpStatusCodes: [503] } },
+  });
   return client;
 }
 
 function jsonSchemaFor(schema: z.ZodType): unknown {
-  const js = z.toJSONSchema(schema, { target: "draft-7" }) as Record<string, unknown>;
+  const js = z.toJSONSchema(schema, {
+    target: "draft-7",
+    override: ({ jsonSchema }) => {
+      const limit = jsonSchema.maxItems;
+      if (limit === undefined) return;
+
+      // Array limits can make Gemini's constrained decoding schema too complex.
+      // Keep the limit as a generation hint and enforce it during Zod validation.
+      delete jsonSchema.maxItems;
+      jsonSchema.description = [jsonSchema.description, `Return at most ${limit} items.`].filter(Boolean).join(" ");
+    },
+  });
   delete js.$schema;
   return js;
 }
