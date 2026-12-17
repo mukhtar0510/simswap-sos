@@ -17,6 +17,7 @@ import { Brand } from "@/components/Brand";
 import { FlashNotice } from "@/components/FlashNotice";
 import { HeroVisual } from "@/components/HeroVisual";
 import { SiteFooter } from "@/components/SiteFooter";
+import { TiltCard } from "@/components/TiltCard";
 import { DemoWalkthrough } from "@/components/home/DemoWalkthrough";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -260,8 +261,8 @@ export default function Home() {
                 )}
               </div>
 
-              <div className="flex flex-col justify-center gap-4 border-t border-border bg-surface/70 p-6 sm:p-8 lg:border-l lg:border-t-0">
-                <div className="rounded-card border border-border bg-card p-4 shadow-card">
+              <div className="flex flex-col justify-center gap-4 border-t border-accent-border bg-accent-soft p-6 sm:p-8 lg:border-l lg:border-t-0">
+                <div className="rounded-card border border-border bg-card-raised p-4 shadow-card">
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-xs font-medium uppercase tracking-[0.12em] text-text-muted">1 · Add file</p>
                     <ProvenanceTag provenance="reported" label="Added by you" />
@@ -279,7 +280,7 @@ export default function Home() {
                   <ArrowRight className="size-4 rotate-90 lg:rotate-0" strokeWidth={1.75} />
                 </div>
 
-                <div className="rounded-card border border-border bg-card p-4 shadow-card">
+                <div className="rounded-card border border-border bg-card-raised p-4 shadow-card">
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-xs font-medium uppercase tracking-[0.12em] text-text-muted">
                       2 · AI reads the file
@@ -311,7 +312,8 @@ export default function Home() {
         </section>
 
         <section id="safety" aria-labelledby="limits" className="grid scroll-mt-28 gap-4 py-12 md:grid-cols-[1.05fr_1fr]">
-          <div className="glass-ink relative overflow-hidden rounded-sheet p-6 sm:p-7">
+          <TiltCard max={4}>
+          <div className="glass-ink relative h-full overflow-hidden rounded-sheet p-6 sm:p-7">
             <p className="font-mono text-xs uppercase tracking-[0.14em] text-white/70">Limits</p>
             <h2 id="limits" className="mt-2 text-xl font-semibold tracking-tight text-white">
               What it does not do
@@ -326,7 +328,10 @@ export default function Home() {
             </ul>
           </div>
 
-          <div className="glass rounded-sheet p-6 sm:p-7">
+          </TiltCard>
+
+          <TiltCard max={4}>
+          <div className="surface-card h-full rounded-sheet p-6 sm:p-7">
             <p className="font-mono text-xs uppercase tracking-[0.14em] text-accent-strong">Stay safe</p>
             <h2 id="never" className="mt-2 text-xl font-semibold tracking-tight text-text">
               Never enter or upload
@@ -335,7 +340,7 @@ export default function Home() {
               {never.map((t) => (
                 <li
                   key={t}
-                  className="flex items-center gap-2 rounded-control border border-border bg-bg/80 px-3 py-2 text-sm text-text"
+                  className="flex items-center gap-2 rounded-control border border-danger-border bg-danger-soft px-3 py-2 text-sm text-text"
                 >
                   <X aria-hidden className="size-4 shrink-0 text-danger" strokeWidth={1.75} />
                   {t}
@@ -347,6 +352,7 @@ export default function Home() {
               mistake, delete that file.
             </p>
           </div>
+          </TiltCard>
         </section>
 
         <section id="provenance" aria-labelledby="provenance-heading" className="grid scroll-mt-28 gap-4 py-12 md:grid-cols-[1.05fr_0.95fr]">

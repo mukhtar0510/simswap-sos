@@ -5,8 +5,8 @@
 
 /*
  * SIMSwap SOS design tokens. See docs/DESIGN.md.
- * Light, calm, exact. Flat colour: white page, bluish-black ink and buttons, one green accent.
- * No gradients, glass or glows; hierarchy comes from type, spacing and hairline borders.
+ * Light, calm, exact. Flat colour: white cards on a cool off-white canvas, bluish-black ink and
+ * buttons, one green accent. No gradients or glass; depth comes from solid edges and 3D tilt.
  * Semantic: danger (urgent), warning (uncertain, needs review), success (done = the green family).
  * Components use the semantic names only (bg-surface, text-text-muted, bg-primary, ...).
  */
@@ -61,10 +61,23 @@
 
   /* Ink: the solid bluish-black block (stays dark in both themes) */
   --ink: #111a2e;
+  --ink-edge: #050a16;
+
+  /*
+   * Canvas and raised surfaces. The page sits on a cool off-white so white cards read as
+   * objects lifted off it. "Edges" are solid, unblurred bottom faces that give cards and
+   * buttons a physical, pressable thickness without any gradient.
+   */
+  --canvas: #eef2f7;
+  --card: #ffffff;
+  --edge: #cfd6e2;
+  --edge-strong: #aab4c6;
+  --primary-edge: #050a16;
+  --accent-edge: #0a5c33;
   --glass-border: var(--border);
 
   /* Shadows by role: one short, flat shadow each. Cards rely mostly on the border. */
-  --shadow-card: 0 1px 2px rgb(14 22 38 / 0.05);
+  --shadow-card: 0 3px 0 var(--edge), 0 14px 28px -20px rgb(14 22 38 / 0.28);
   --shadow-menu: 0 4px 12px rgb(14 22 38 / 0.08);
   --shadow-dialog: 0 16px 40px rgb(14 22 38 / 0.16);
   --shadow-float: var(--shadow-menu);
@@ -73,6 +86,8 @@
 
 @theme inline {
   --color-bg: var(--bg);
+  --color-canvas: var(--canvas);
+  --color-card-raised: var(--card);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
   --color-border: var(--border);
@@ -199,8 +214,15 @@ html[data-theme="dark"] {
   --overlay: rgb(0 0 0 / 0.65);
 
   --ink: #16233a;
+  --ink-edge: #03060b;
+  --canvas: #080c13;
+  --card: #111a28;
+  --edge: #03060b;
+  --edge-strong: #000000;
+  --primary-edge: #8796ad;
+  --accent-edge: #1d7a4b;
 
-  --shadow-card: none;
+  --shadow-card: 0 3px 0 var(--edge), 0 14px 28px -18px rgb(0 0 0 / 0.7);
   --shadow-menu: 0 6px 16px rgb(0 0 0 / 0.45);
   --shadow-dialog: 0 16px 40px rgb(0 0 0 / 0.55);
 }
@@ -211,7 +233,7 @@ html[data-theme="dark"] {
 }
 
 body {
-  background: var(--bg);
+  background: var(--canvas);
   color: var(--text);
   font-family: var(--font-plex-sans), system-ui, sans-serif;
   overflow-x: clip;
@@ -229,60 +251,153 @@ body {
 
 /*
  * ---------- Surfaces ----------
- * Flat colour only: no gradients, blur or glow. Depth comes from a hairline border and,
- * for floating layers, one short shadow. The old class names stay so markup keeps working.
+ * Flat colour, real depth: no gradients or blur. Cards are white on a tinted canvas with a
+ * solid bottom edge; buttons press down onto their edge; tilt cards turn in 3D under the
+ * pointer. The old class names stay so markup keeps working.
  */
 @layer components {
-  /* Quiet panel: page background with a hairline. */
   .glass {
-    background: var(--bg);
+    background: var(--card);
     border: 1px solid var(--border);
+    box-shadow: 0 2px 0 var(--edge);
   }
 
-  /* Floating layer (menus, dialogs, sticky header). */
+  /* Floating layer (menus, dialogs). */
   .glass-strong {
-    background: var(--bg);
+    background: var(--card);
     border: 1px solid var(--border);
-    box-shadow: var(--shadow-menu);
+    box-shadow: 0 3px 0 var(--edge), var(--shadow-menu);
   }
 
-  /* Solid ink block: the one high-contrast panel per page. */
+  /* Solid ink block with a darker edge underneath. */
   .glass-ink {
     background: var(--ink);
     border: 1px solid var(--ink);
+    box-shadow: 0 5px 0 var(--ink-edge), 0 24px 40px -28px rgb(14 22 38 / 0.6);
     color: #ffffff;
   }
 
-  /* Content card. */
   .surface-card {
-    background: var(--bg);
+    background: var(--card);
     border: 1px solid var(--border);
     box-shadow: var(--shadow-card);
   }
 
-  /* Hover affordance for clickable cards: the border darkens, nothing moves. */
+  /* Clickable cards rise onto a thicker edge on hover and settle back when pressed. */
   .lift {
-    transition: border-color 0.15s ease-out, background-color 0.15s ease-out;
+    transition:
+      transform 0.18s ease-out,
+      box-shadow 0.18s ease-out,
+      border-color 0.15s ease-out;
   }
   .lift:hover {
+    transform: translateY(-3px);
     border-color: var(--border-strong);
+    box-shadow: 0 6px 0 var(--edge-strong), 0 22px 36px -24px rgb(14 22 38 / 0.35);
+  }
+  .lift:active {
+    transform: translateY(0);
+    box-shadow: 0 2px 0 var(--edge-strong);
   }
 
+  /* Pressable buttons: a solid bottom face that the button pushes down into. */
   .btn-primary {
     background-color: var(--primary);
+    box-shadow: 0 3px 0 var(--primary-edge);
+    transition:
+      transform 0.12s ease-out,
+      box-shadow 0.12s ease-out,
+      background-color 0.15s ease-out;
   }
   .btn-primary:hover:not(:disabled) {
     background-color: var(--primary-hover);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 0 var(--primary-edge);
+  }
+  .btn-primary:active:not(:disabled) {
+    transform: translateY(3px);
+    box-shadow: 0 0 0 var(--primary-edge);
   }
   .btn-secondary {
-    background-color: var(--bg);
+    background-color: var(--card);
+    box-shadow: 0 3px 0 var(--edge);
+    transition:
+      transform 0.12s ease-out,
+      box-shadow 0.12s ease-out,
+      background-color 0.15s ease-out;
   }
   .btn-secondary:hover:not(:disabled) {
-    background-color: var(--surface-2);
+    background-color: var(--surface);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 0 var(--edge-strong);
+  }
+  .btn-secondary:active:not(:disabled) {
+    transform: translateY(3px);
+    box-shadow: 0 0 0 var(--edge);
   }
 
   .progress-fill {
     background-color: var(--accent);
+    box-shadow: inset 0 -2px 0 var(--accent-edge);
+  }
+
+  /* ---------- 3D tilt (pointer-driven, see TiltCard) ---------- */
+  .tilt-card {
+    position: relative;
+    transform-style: preserve-3d;
+    transform: perspective(1100px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+    transition: transform 0.25s ease-out;
+    will-change: transform;
+  }
+  .tilt-card.is-tracking {
+    transition: transform 0.08s linear;
+  }
+
+  /* ---------- Landing hero: a case file in 3D, with layers behind it ---------- */
+  .hero-stage {
+    perspective: 1200px;
+  }
+  .hero-tilt {
+    --tilt-x: 8deg;
+    --tilt-y: -14deg;
+  }
+  .hero-layer {
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radius-sheet);
+    pointer-events: none;
+  }
+  .hero-layer-ink {
+    background: var(--ink);
+    transform: translate3d(26px, 26px, -70px);
+  }
+  .hero-layer-accent {
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-border);
+    transform: translate3d(13px, 13px, -35px);
+  }
+  html[data-theme="dark"] .hero-layer-ink {
+    background: #22324d;
+  }
+  .hero-chip {
+    position: absolute;
+    z-index: 3;
+    background: var(--card);
+    border: 1px solid var(--border);
+    box-shadow: 0 3px 0 var(--edge), 0 16px 28px -18px rgb(14 22 38 / 0.45);
+    transform: translateZ(60px);
+  }
+  @media (max-width: 640px) {
+    .hero-tilt {
+      --tilt-x: 5deg;
+      --tilt-y: -7deg;
+    }
+    .hero-layer-ink {
+      transform: translate3d(14px, 14px, -50px);
+    }
+    .hero-layer-accent {
+      transform: translate3d(7px, 7px, -25px);
+    }
   }
 }
 
@@ -308,6 +423,11 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .lift:hover,
+  .btn-primary:hover:not(:disabled),
+  .btn-secondary:hover:not(:disabled) {
+    transform: none;
+  }
   *,
   *::before,
   *::after {

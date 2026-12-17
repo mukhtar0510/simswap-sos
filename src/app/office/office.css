@@ -5,6 +5,9 @@
  */
 .office-portal {
   --of-bg: #edf0f4;
+  /* Solid bottom faces for raised cards and pressable buttons (no gradients). */
+  --of-edge: #c9d0db;
+  --of-accent-edge: #1e3a8a;
   --of-surface: #ffffff;
   --of-surface-2: #f6f8fa;
   --of-surface-3: #eef2f6;
@@ -60,6 +63,8 @@
  */
 html[data-theme="dark"] .office-portal {
   --of-bg: #0b111b;
+  --of-edge: #04070c;
+  --of-accent-edge: #4a69ad;
   --of-surface: #121b28;
   --of-surface-2: #172232;
   --of-surface-3: #1e2b3e;
@@ -1776,5 +1781,69 @@ html[data-theme="dark"] .office-portal {
   }
   .of-topbar-meta .of-kicker {
     display: none;
+  }
+}
+
+/* ---------- depth: raised cards and pressable buttons ---------- */
+.of-card,
+.of-stat,
+.of-login-panel {
+  box-shadow: 0 2px 0 var(--of-edge);
+}
+.of-btn-primary,
+.of-btn-secondary {
+  transition:
+    transform 0.12s ease-out,
+    box-shadow 0.12s ease-out,
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+.of-btn-primary {
+  box-shadow: 0 3px 0 var(--of-accent-edge);
+}
+.of-btn-secondary {
+  box-shadow: 0 2px 0 var(--of-edge);
+}
+.of-btn-primary:active:not(:disabled),
+.of-btn-secondary:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 0 0 transparent;
+}
+.of-net-card,
+.of-demo-option {
+  box-shadow: 0 2px 0 var(--of-edge);
+  transition:
+    transform 0.15s ease-out,
+    box-shadow 0.15s ease-out,
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+.of-net-card:hover,
+.of-demo-option:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 0 var(--of-edge);
+}
+.of-demo-option:has(input:checked) {
+  box-shadow:
+    inset 0 0 0 1px var(--of-accent),
+    0 3px 0 var(--of-accent-edge);
+}
+@media (prefers-reduced-motion: reduce) {
+  .of-net-card:hover,
+  .of-demo-option:hover,
+  .of-btn-primary:active:not(:disabled),
+  .of-btn-secondary:active:not(:disabled) {
+    transform: none;
+  }
+}
+@media (forced-colors: active) {
+  .of-card,
+  .of-stat,
+  .of-btn-primary,
+  .of-btn-secondary,
+  .of-net-card,
+  .of-demo-option {
+    box-shadow: none;
   }
 }

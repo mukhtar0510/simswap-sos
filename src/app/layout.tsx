@@ -43,7 +43,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           }}
         />
       </head>
-      <body className="min-h-full bg-bg text-text">
+      <body className="min-h-full bg-canvas text-text">
         <div className="relative z-10 flex min-h-screen flex-col">{children}</div>
       </body>
     </html>
