@@ -26,8 +26,8 @@ export default function PrivacyPage() {
       <LegalSection title="What we store">
         <ul>
           <li>
-            <strong>Account details:</strong> your email address, your password (stored as a hash by our sign-in provider,
-            never readable by us) and an optional display name.
+            <strong>Account details:</strong> you sign in with Google. Google shares your name and email address with
+            us; we never see or store your Google password. You can also set an optional display name.
           </li>
           <li>
             <strong>Incident records:</strong> what you write about the incident, the timeline, your checklist progress,
@@ -106,7 +106,7 @@ export default function PrivacyPage() {
 
       <LegalSection title="Your control and deletion">
         <p>
-          In Settings you can edit your display name and change your email or password. You can delete all incident data
+          In Settings you can edit your display name. Your email address and password are managed in your Google account. You can delete all incident data
           (keeping your account), or delete your account, which removes your incidents, evidence files, profile and
           sign-in. Deletion is permanent and we cannot restore anything afterwards.
         </p>

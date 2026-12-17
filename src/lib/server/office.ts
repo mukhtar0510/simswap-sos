@@ -14,6 +14,7 @@ import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/server";
 import { demoDecision } from "./demo";
 import { serviceDb } from "./db";
+import { isCompanyEmail } from "./office-domains";
 import { parseId } from "./incidents";
 import { ApiHttpError } from "./respond";
 
@@ -102,8 +103,15 @@ export async function requireOfficeStaff(): Promise<OfficeContext> {
     .maybeSingle();
   if (officeError) throw officeError;
   if (!officeData) throw new ApiHttpError("forbidden", "This office is not active.");
+  const office = officeData as unknown as OfficeInfo;
 
-  return { user: auth.user, staff, office: officeData as unknown as OfficeInfo, db };
+  // Proof of employment: the signed-in address must be a confirmed company email of this office's network.
+  // Checked on every request, so a staff row cannot be used from a personal or other-company account.
+  if (!auth.user.email_confirmed_at || !isCompanyEmail(auth.user.email, office.provider_id)) {
+    throw new ApiHttpError("forbidden", "Office access needs a confirmed company email address for this network.");
+  }
+
+  return { user: auth.user, staff, office, db };
 }
 
 export function officeMe(ctx: OfficeContext): OfficeMe {

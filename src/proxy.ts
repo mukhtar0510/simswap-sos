@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/supabase/config";
 import { demoDecision } from "@/lib/server/demo";
 
-const PROTECTED = ["/dashboard", "/incidents", "/knowledge", "/settings", "/reset-password"];
+const PROTECTED = ["/dashboard", "/incidents", "/knowledge", "/settings"];
 const OFFICE_PROTECTED = ["/office/dashboard"];
 
 /**

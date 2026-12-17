@@ -45,8 +45,7 @@ Free-text fields (descriptions, notes, events, corrected values, complaint edits
 | GET `/api/profile` | - | Profile | `display_name` from `profiles`; `email` from the verified auth user |
 | PATCH `/api/profile` | `{ display_name: string \| null }` | Profile | trimmed, max 80, credential guard; empty string stores null; also mirrored to auth user metadata. Rate limited |
 | DELETE `/api/account` | `{ confirm: "DELETE" }` | `{ deleted: true }` | permanent: files, incidents, profile, auth user; session cookies cleared. Writes one minimal `account_deleted` audit row first. Rate limited (3/hour) |
-| GET `/auth/confirm?token_hash&type&next` | - | 302 | not JSON. `type`: signup, invite, magiclink, recovery, email_change, email. `verifyOtp`, then redirect to `next` (same-origin relative path only; default `/dashboard`, recovery `/reset-password`). Failure: `/login?error=link_invalid` |
-| GET `/auth/callback?code&next` | - | 302 | not JSON. `exchangeCodeForSession`, same redirect rules and failure target |
+| GET `/auth/callback?code&next` | - | 302 | not JSON. Google sign-in landing (OAuth + PKCE): `exchangeCodeForSession`, then redirect to `next` (same-origin relative path only; default `/dashboard`). Failure: `/login?error=signin_failed`, or `/office/login?error=signin_failed` when `next` is under `/office` |
 
 Rate limits (per user; Postgres fixed windows via `public.hit_rate_limit`, in-memory fallback only when `SUPABASE_SERVICE_ROLE_KEY` is missing). Configured in one place: `LIMITS` in `src/lib/server/rate-limit.ts`. analyze 5/10 min, recovery-plan 5/10 min, complaints 8/10 min, evidence upload 20/10 min, profile update 20/10 min, account delete 3/hour, plus a shared daily AI quota of 50 AI-backed requests per user (analyze + recovery-plan + complaints). Over the limit: 429 `rate_limited` with a `Retry-After` header (seconds until the window resets).
 
@@ -88,11 +87,12 @@ Error
 
 ## Office portal API (`/api/office/*`)
 
-A separate staff portal with its own types (`src/types/office.ts`), validation (`src/lib/validation/office.ts`), tables and UI. Every route calls `requireOfficeStaff()`: 503 when the backend is not configured, 401 when not signed in, 403 when the auth user has no active `office_staff` row or the office is inactive. Data is always scoped to the caller's office; cases in another office return 404. Customer accounts without a staff row get 403 and cannot read `public.incidents` through these routes. Same Origin rule as above.
+A separate staff portal with its own types (`src/types/office.ts`), validation (`src/lib/validation/office.ts`), tables and UI. Every route calls `requireOfficeStaff()`: 503 when the backend is not configured, 401 when not signed in, 403 when the auth user has no active `office_staff` row, the office is inactive, or the account email is not a confirmed company address of the office's network. Data is always scoped to the caller's office; cases in another office return 404. Customer accounts without a staff row get 403 and cannot read `public.incidents` through these routes. Same Origin rule as above.
 
 | Method & path | Body | Success | Notes |
 |---|---|---|---|
-| GET `/api/office/me` | - | OfficeMe | signed-in staff member + their office |
+| POST `/api/office/sign-in-code` | `{ provider_id, email }` | `{ sent: true }` | no session needed. 400 unless `email` is on the network's company domain (`src/lib/office/domains.ts`, plus `OFFICE_TEST_EMAIL_DOMAINS`). Emails a 6-digit code to existing users only; same response for unknown addresses. 5 per email per 15 min. The browser then calls Supabase `verifyOtp({ type: "email" })` |
+| GET `/api/office/me` | - | OfficeMe | signed-in staff member + their office. 403 unless the account email is confirmed and on the office network's company domain (checked on every office route) |
 | GET `/api/office/staff` | - | OfficeStaffMember[] | active staff in the caller's office (assignment directory) |
 | GET `/api/office/cases` | - | OfficeCase[] | office cases, newest `updated_at` first, max 500, with message/note counts |
 | POST `/api/office/cases` | CreateOfficeCaseRequest | 201 OfficeCaseDetail | starts `new`, created_by = caller; rate limit 30/10 min |
@@ -105,4 +105,4 @@ A separate staff portal with its own types (`src/types/office.ts`), validation (
 
 All office success bodies are `{ data: T }`; all errors use the standard shape. Free-text office fields use the same credential guard as the customer app (`SENSITIVE_BLOCK_MESSAGE`). Audit events are written server-side with the service role to the append-only `office_case_events` table. Rate limits: `officeCaseCreate` 30/10 min, `officeWrite` 120/10 min, `officeMessage` 60/10 min (per user).
 
-Demo fallback: when Supabase env vars are missing (or `NEXT_PUBLIC_DEMO_MODE=true`), `src/lib/office/client.ts` uses the browser-only demo backend in `src/lib/office/demo.ts`. It mirrors these rules and stores fictional cases per office in `localStorage` (`sos.office.demo.v2`). Demo sessions are in `localStorage` (`sos.office.session.v2`) with any valid email and a password of at least 6 characters; emails containing `supervisor` or `admin` preview those roles.
+Demo fallback: when Supabase env vars are missing (or `NEXT_PUBLIC_DEMO_MODE=true`), `src/lib/office/client.ts` uses the browser-only demo backend in `src/lib/office/demo.ts`. It mirrors these rules and stores fictional cases per office in `localStorage` (`sos.office.demo.v2`). Demo sessions are in `localStorage` (`sos.office.session.v2`) after the code step with a demo address on `@<network>.office` and the demo code `246810` (no email is sent); emails containing `supervisor` or `admin` preview those roles.

@@ -55,7 +55,7 @@ https://www.katonic.ai/use-cases/telecom-sim-swap-check-agent
 - Demo fallback: no Supabase keys needed. When Supabase is not configured (or `NEXT_PUBLIC_DEMO_MODE=true`), `src/lib/office/client.ts` uses the browser-only backend in `src/lib/office/demo.ts`, which mirrors the server rules and stores fictional cases in `localStorage`.
 
 ### Features
-- Office login: choose network (logo), branch, staff email and password. Demo sign-in accepts any valid email with a 6+ character password; emails containing `supervisor` or `admin` preview those roles (`office-demo-2026` is prefilled).
+- Office login: choose network (logo), enter a company email on that network's domain, then the 6-digit code emailed to it (proof of employment). Demo: address `…@<network>.office` and code `246810` are prefilled; emails containing `supervisor` or `admin` preview those roles.
 - Case queue: office-scoped, search by case ref / customer / phone / report, status chips, assignee filter, stats.
 - New case form: customer details, report type, priority, summary and evidence summary; starts as `new`.
 - Case workspace: customer summary, status actions, priority, assignment, customer communication log, internal notes, provider verification checklist, audit trail.
@@ -69,7 +69,7 @@ https://www.katonic.ai/use-cases/telecom-sim-swap-check-agent
 ## Backend setup
 
 1. Apply the migration `supabase/migrations/20261216000000_office_portal.sql` after the customer migrations (`npx supabase db push`, or paste into SQL Editor). It creates the office tables, triggers, RLS, grants and the 12 seeded offices.
-2. Create staff users in **Authentication → Users** (email + password). Copy each user's UUID.
+2. Invite staff users in **Authentication → Users** with their company email. Copy each user's UUID.
 3. Insert a matching row into `public.office_staff`, for example:
 
 ```sql

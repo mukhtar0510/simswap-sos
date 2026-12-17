@@ -2,9 +2,11 @@
 
 For: @Highbee007
 From: mukhtar0510
-Last updated: 2026-12-16
+Last updated: 2026-12-17
 
-The app code is done: the light theme, sign-up with email confirmation, password reset, account settings, account deletion, the incident workflow, the API, security hardening and the Gemini adapter. What's left is connecting the real services and checking everything against them. **You own Supabase, the Gemini key setup, and the Vercel deployment.** Work through this file top to bottom. Each section ends with what "done" means.
+**New on 2026-12-17:** customers sign in with **Google** (email/password, password reset and email confirmation are gone), and office staff sign in with a **6-digit code sent to their company email**, which proves they work for the network. Sections 2, 2a, 3, 5 and 6 are updated for this.
+
+The app code is done: the light theme, Google sign-in, account settings, account deletion, the incident workflow, the API, security hardening and the Gemini adapter. What's left is connecting the real services and checking everything against them. **You own Supabase, the Gemini key setup, and the Vercel deployment.** Work through this file top to bottom. Each section ends with what "done" means.
 
 Nothing below has been run against a live Supabase project or the real Gemini model yet, so expect to fix small things as you go. Put each fix in its own PR.
 
@@ -42,7 +44,7 @@ node --experimental-strip-types scripts/selfcheck.mjs
 
 ## 2. Database
 
-Apply the three migrations **in order**, then the seed. You've probably already applied the first two; `db push` only applies what's missing.
+Apply the migrations **in order**, then the seed. You've probably already applied the first two; `db push` only applies what's missing.
 
 Using the CLI (from the repo root):
 
@@ -57,7 +59,8 @@ Or paste each file into **SQL Editor** and run it:
 2. `supabase/migrations/20260101000001_grant_data_api_access.sql` (yours) grants the API roles table access, which new Supabase projects no longer do by default.
 3. `supabase/migrations/20261215000000_harden.sql` removes direct write access for signed-in users, so every write goes through the API with the service role. It narrows your grants back to read-only for signed-in users and grants the service role explicitly (new projects don't grant it by default either; without this every write fails). It adds ownership triggers, the database rate limiter (`rate_limits` and `hit_rate_limit`), and the 4 MB bucket limit.
 4. `supabase/migrations/20261216000000_office_portal.sql` adds the separate telecom office portal tables, triggers, RLS, grants and 12 seeded offices (see section 2a).
-5. `supabase/seed.sql` adds **placeholder** knowledge sources (see section 7).
+5. `supabase/migrations/20261217000000_google_auth.sql` makes the profile trigger take the user's name from Google (`full_name` / `name`).
+6. `supabase/seed.sql` adds **placeholder** knowledge sources (see section 7).
 
 If the harden migration fails on the `storage.objects` policy drops or on `revoke execute`, run that part in the SQL Editor, which runs as the `postgres` role.
 
@@ -69,47 +72,77 @@ Then check:
 
 ## 2a. Office portal staff accounts
 
-The staff portal at `/office/login` needs an auth user plus an `office_staff` row. Customer accounts get 403 from `/api/office/*`; do not give customers a staff row.
+Staff prove they work for a network by signing in with their **company email**:
 
-1. In **Authentication → Users**, create a staff user (email + password) or invite them. Copy the user UUID.
-2. In **SQL Editor**, insert the staff row with an office id from `public.telecom_offices` (e.g. `mtn-ikeja`, `airtel-opevi`, `glo-adeola`, `9mobile-lekki`):
+1. At `/office/login` they choose their network and enter their work address.
+2. `POST /api/office/sign-in-code` checks that the address is on that network's company domain. If it is, Supabase emails a 6-digit code (template in section 3). No password is involved.
+3. They type the code. The browser verifies it with Supabase, then `/api/office/me` checks they are active staff of that network.
+4. On **every** office request, `requireOfficeStaff` (`src/lib/server/office.ts`) checks three things: a confirmed email on the network's company domain, an active `office_staff` row, and an active office. A Gmail account with a staff row is still refused, and so is an `@mtn.com` account without one.
+
+**Company domains:** these live in `src/lib/office/domains.ts` (`COMPANY_EMAIL_DOMAINS`). They are best public guesses (`mtn.com`, `mtnnigeria.net`, `ng.airtel.com`, `airtel.com`, `gloworld.com`, `9mobile.com.ng`). **Confirm each one with the provider before launch**, and add any subsidiary domains they use.
+
+**Testing without a company mailbox:** set `OFFICE_TEST_EMAIL_DOMAINS=yourdomain.com` (server only, in `.env.local` or a Preview deployment). That domain is then accepted for every network. **Never set it in Production.**
+
+**Adding a staff member** (an office admin asks you; there is no self sign-up):
+1. **Authentication → Users → Add user → Send invitation** (or "Create new user" with "Auto confirm" on) with their company email. A user who was never added gets no code.
+2. In **SQL Editor**:
 
 ```sql
 insert into public.office_staff (user_id, office_id, full_name, email, role)
-values ('<auth-user-uuid>', 'mtn-ikeja', 'Ada Obi', 'ada.obi@mtn.example', 'agent');
+select id, 'mtn-ikeja', 'Ada Obi', email, 'agent'
+from auth.users where email = 'ada.obi@mtn.com';
 ```
 
-Roles: `agent`, `supervisor`, `office_admin`. Agents can claim unassigned cases and manage their own; supervisors/office admins can assign any staff in their office, close/reopen cases and change a recorded conclusive verification. Set `active = false` to revoke access.
+Office ids are in `public.telecom_offices` (e.g. `mtn-ikeja`, `airtel-opevi`, `glo-adeola`, `9mobile-lekki`). Roles: `agent`, `supervisor`, `office_admin`. Agents can claim unassigned cases and manage their own. Supervisors and office admins can assign any staff in their office, close or reopen cases, and change a recorded conclusive verification. Set `active = false` to revoke access straight away; it is checked on every request.
 
-In local demo mode (no Supabase keys), the portal uses browser-only fictional data. Sign in at `/office/login` with any valid email and a 6+ character password (prefilled); put `supervisor` or `admin` in the email to preview those roles. **Done when:** a real staff user signs in at `/office/login`, sees only their office's cases, and a customer account gets 403 from `/api/office/me`.
+**Demo mode** (no Supabase keys): pick a network, use the prefilled demo address (`…@<network>.office`), and the demo code is filled in. No email is sent. Put `supervisor` or `admin` in the email to preview those roles.
+
+**Done when:**
+- A real staff member gets a code at their company address, signs in, and sees only their office's cases.
+- A Gmail address is refused at step 1.
+- A company address that was never added gets no code.
+- A customer's Google account gets 403 from `/api/office/me`.
 
 ## 3. Auth
 
-In **Authentication**:
+Customers sign in with **Google** only. Email is used only to send office staff their sign-in codes.
 
-1. **Providers → Email**: Enable on, **Confirm email ON**, **Secure email change ON**, minimum password length **10**.
-2. **URL Configuration**:
-   - Site URL: your production URL, e.g. `https://simswap-sos.vercel.app`. The email links are built from this value.
-   - Redirect URLs (add all of these):
+1. **Google Cloud Console** (a project you both can access) → **APIs & Services**:
+   - **OAuth consent screen**: External. App name "SIMSwap SOS", support email, your privacy and terms URLs (`/privacy`, `/terms`). Scopes: only `openid`, `email` and `profile`. Publish the app; while it is in "Testing", only listed test users can sign in.
+   - **Credentials → Create OAuth client ID** → Web application:
+     - Authorized JavaScript origins: `https://<prod-domain>` and `http://localhost:3000`
+     - Authorized redirect URI: `https://<project-ref>.supabase.co/auth/v1/callback` (Supabase shows the exact value on the Google provider page)
+   - Copy the Client ID and Client secret. The secret goes only into Supabase, never into git or Vercel.
+2. **Supabase → Authentication → Providers → Google**: Enable, then paste the Client ID and secret.
+3. **Providers → Email**:
+   - Keep it **enabled**; office sign-in codes need it.
+   - Turn **"Allow new users to sign up" OFF**, so nobody can create an account by email. Staff are added by you (section 2a).
+   - Set the email OTP length to **6** and the expiry to **600** seconds.
+4. **URL Configuration**:
+   - Site URL: your production URL, e.g. `https://simswap-sos.vercel.app`.
+   - Redirect URLs, all of these:
      ```
-     http://localhost:3000/auth/confirm
      http://localhost:3000/auth/callback
-     https://<prod-domain>/auth/confirm
      https://<prod-domain>/auth/callback
-     https://*-<your-vercel-team>.vercel.app/auth/confirm
      https://*-<your-vercel-team>.vercel.app/auth/callback
      ```
-3. **Emails → Templates**: paste the HTML from `supabase/templates/` into these templates, with the subjects listed in `supabase/config.toml`:
-   - `confirm-signup.html` → Confirm signup
-   - `reset-password.html` → Reset password
-   - `change-email.html` → Change email address
+5. **Emails → Templates → Magic Link**:
+   - Subject: "Your SIM Office Desk sign-in code".
+   - Body: paste `supabase/templates/office-sign-in-code.html`. It shows `{{ .Token }}`, the 6-digit code. The default template sends a link instead, which this flow does not use.
+   - The other templates are unused now.
+6. **SMTP Settings**:
+   - Set up custom SMTP. The built-in sender allows only a few emails an hour, and staff codes must arrive reliably.
+   - Resend works well: verify a domain you control and create an SMTP key.
+   - Use a sender like `SIM Office Desk <no-reply@yourdomain>`.
+   - Company mail filters (MTN, Airtel…) can quarantine new senders. Ask each provider's IT to allow-list the sender domain.
+7. **Attack Protection**: keep the defaults. `/api/office/sign-in-code` already limits codes to 5 per email per 15 minutes.
 
-   They use the `token_hash` link format that `/auth/confirm` expects. The default Supabase templates **will not work** with this app.
-   With secure email change on, Supabase emails both the old and new address, and the second email uses `{{ .TokenHashNew }}`. That case isn't templated yet. Test it and fix the template if needed.
-4. **SMTP Settings**: set up custom SMTP. The built-in sender only allows a few emails an hour and isn't meant for production. Resend works well: verify a domain you control, create an SMTP key, and set the sender to something like `SIMSwap SOS <no-reply@yourdomain>`.
-5. **Rate Limits** and **Attack Protection**: keep the defaults, and turn on CAPTCHA (hCaptcha or Turnstile) before a public launch. The sign-up form will need the captcha widget added when you do; that's a small follow-up PR.
+`supabase/config.toml` mirrors all of this for local `supabase start`. Put the Google client values in `supabase/.env` as `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` and `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET`; it is git-ignored.
 
-**Done when:** locally, with `.env.local` filled in (section 5), you can sign up, get the confirmation email, click it and land on `/dashboard`. "Forgot password" sends an email that opens `/reset-password`, and the new password works.
+**Done when:**
+- Locally, with `.env.local` filled in (section 5), "Continue with Google" on `/login` lands you on `/dashboard` with your Google name in Settings.
+- Cancelling on the Google screen brings you back to `/login` with a "did not finish" message.
+- Section 2a's checks pass.
 
 ## 4. Gemini
 
@@ -143,6 +176,9 @@ Test in this order and fix `src/lib/ai/gemini.ts` where it breaks:
 | `APP_ORIGIN` | server only | `https://<prod-domain>` (comma-separate extra domains). Mutating API calls from any other origin are refused |
 | `NEXT_PUBLIC_DEMO_MODE` | browser + server | `false` |
 | `ALLOW_DEMO_IN_PRODUCTION` | server only | `false` (see section 8) |
+| `OFFICE_TEST_EMAIL_DOMAINS` | server only | **empty in Production.** Preview/local only, to test the office portal with a non-company mailbox (section 2a) |
+
+The Google client ID and secret are **not** Vercel variables; they live only in Supabase (section 3).
 
 The Content-Security-Policy in `next.config.ts` is built from `NEXT_PUBLIC_SUPABASE_URL` **at build time**, so set the variables before the first build and redeploy after changing them.
 
@@ -151,11 +187,11 @@ The Content-Security-Policy in `next.config.ts` is built from `NEXT_PUBLIC_SUPAB
 1. Vercel → Add New → Project → import `mukhtar0510/simswap-sos`. mukhtar0510 may need to grant Vercel access to the repo, or transfer the Vercel project to a team you both belong to.
 2. Framework preset: Next.js. Build command and output: defaults. Node.js version: 22 or later.
 3. Add the env vars from section 5, then deploy.
-4. Copy the production URL into Supabase **Site URL** and redirect URLs (section 3), and into `APP_ORIGIN`. Redeploy.
+4. Copy the production URL into Supabase **Site URL** and redirect URLs, into the Google OAuth client's JavaScript origins (section 3), and into `APP_ORIGIN`. Redeploy.
 5. Optional custom domain: add it in Vercel → Domains, then update the Supabase URLs and `APP_ORIGIN` to match.
 6. Open the browser console on the live site and check for CSP violations. `script-src` still allows `'unsafe-inline'`; moving to nonces is a later task (TODO in `next.config.ts`).
 
-**Done when:** the production URL works end to end with a real account: sign up → confirm email → create incident → upload evidence → analysis → checklist → complaint draft → change password → delete account.
+**Done when:** the production URL works end to end with a real account: Continue with Google → create incident → upload evidence → analysis → checklist → complaint draft → delete account. Then the office portal: staff code sign-in → case queue.
 
 ## 7. Official sources (needed before showing guidance as "official")
 

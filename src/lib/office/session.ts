@@ -10,7 +10,8 @@ const KEY = "sos.office.session.v2";
 /** Fallback when localStorage is blocked (private mode or privacy settings). */
 let memorySession: DemoSession | null = null;
 
-export const OFFICE_DEMO_PASSWORD = "office-demo-2026";
+/** Demo mode only: the sign-in code "sent" to the demo company email. */
+export const OFFICE_DEMO_CODE = "246810";
 
 export interface DemoSession {
   provider_id: OfficeProviderId;

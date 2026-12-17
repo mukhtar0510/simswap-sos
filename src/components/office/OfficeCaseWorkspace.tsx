@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -77,6 +77,27 @@ function roleLabel(role: string): string {
   return (officeRoleLabels as Record<string, string>)[role] ?? role;
 }
 
+/** Which card an action or validation message belongs to, so feedback is shown next to the control that caused it. */
+type Scope = "status" | "priority" | "assign" | "message" | "note" | "verify";
+
+interface Feedback {
+  scope: Scope;
+  kind: "error" | "success";
+  text: string;
+  /** Id of the form control the error is about (gets aria-invalid and receives focus). */
+  field?: string;
+}
+
+/** Heading that receives focus when the control the user activated disappears or is disabled. */
+const SCOPE_HEADING: Record<Scope, string> = {
+  status: "ws-status-heading",
+  priority: "ws-status-heading",
+  assign: "ws-assign-heading",
+  message: "ws-message-heading",
+  note: "ws-notes-heading",
+  verify: "ws-verify-heading",
+};
+
 export function OfficeCaseWorkspace({
   me,
   detail,
@@ -90,8 +111,24 @@ export function OfficeCaseWorkspace({
 }: Props) {
   const kase = detail.case;
   const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
+
+  // Keep keyboard and screen reader users in place after an action: focus the field with the error,
+  // or the card heading when the button they used was removed or disabled while saving.
+  useEffect(() => {
+    if (!feedback) return;
+    if (feedback.field) {
+      document.getElementById(feedback.field)?.focus();
+      return;
+    }
+    const active = document.activeElement;
+    const focusLost =
+      !active ||
+      active === document.body ||
+      !active.isConnected ||
+      (active instanceof HTMLButtonElement && active.disabled);
+    if (focusLost) document.getElementById(SCOPE_HEADING[feedback.scope])?.focus();
+  }, [feedback]);
 
   // status + priority
   const transitions = CASE_STATUS_TRANSITIONS[kase.status].filter(
@@ -139,30 +176,75 @@ export function OfficeCaseWorkspace({
     decision !== "" && (!chosenDecisionConclusive || coreChecksDone) && canEditVerification;
 
   async function run(key: string, action: () => Promise<void>, okMessage?: string): Promise<boolean> {
+    const scope = key.split(":")[0] as Scope;
     setBusy(key);
-    setError(null);
-    setNotice(null);
+    setFeedback(null);
     try {
       await action();
-      if (okMessage) setNotice(okMessage);
+      if (okMessage) setFeedback({ scope, kind: "success", text: okMessage });
       return true;
     } catch (err) {
-      setError(
-        err instanceof OfficeApiError ? err.message : "Something went wrong. Check your connection and try again.",
-      );
+      setFeedback({
+        scope,
+        kind: "error",
+        text:
+          err instanceof OfficeApiError ? err.message : "Something went wrong. Check your connection and try again.",
+      });
       return false;
     } finally {
       setBusy(null);
     }
   }
 
-  function guardSensitive(...texts: Array<string | null | undefined>): boolean {
-    if (texts.some((t) => t && detectSensitive(t).blocking)) {
-      setError(SENSITIVE_BLOCK_MESSAGE);
-      setNotice(null);
+  function fieldError(scope: Scope, field: string, text: string) {
+    setFeedback({ scope, kind: "error", text, field });
+  }
+
+  /** Blocks the submit when a field contains sensitive data and points the error at that field. */
+  function guardSensitive(scope: Scope, fields: Array<[id: string, value: string | null | undefined]>): boolean {
+    const blocked = fields.find(([, value]) => value && detectSensitive(value).blocking);
+    if (blocked) {
+      fieldError(scope, blocked[0], SENSITIVE_BLOCK_MESSAGE);
       return true;
     }
     return false;
+  }
+
+  /** aria-invalid / aria-describedby for a control, plus any extra description ids. */
+  function errorProps(id: string, ...describedBy: Array<string | false | null | undefined>) {
+    const invalid = feedback?.kind === "error" && feedback.field === id;
+    const ids = [...describedBy, invalid && `${id}-error`].filter(Boolean).join(" ");
+    return {
+      "aria-invalid": invalid || undefined,
+      "aria-describedby": ids || undefined,
+    };
+  }
+
+  function fieldErrorText(id: string) {
+    if (feedback?.kind !== "error" || feedback.field !== id) return null;
+    return (
+      <p id={`${id}-error`} className="of-field-error">
+        <AlertTriangle aria-hidden size={14} strokeWidth={1.75} />
+        <span>{feedback.text}</span>
+      </p>
+    );
+  }
+
+  /** Visible result of an action, shown inside the card where the action happened. */
+  function scopeFeedback(...scopes: Scope[]) {
+    if (!feedback || feedback.field || !scopes.includes(feedback.scope)) return null;
+    return feedback.kind === "error" ? (
+      <div className="of-alert of-alert-danger" role="alert">
+        <AlertTriangle aria-hidden size={16} strokeWidth={1.75} />
+        <span>{feedback.text}</span>
+      </div>
+    ) : (
+      // Announced through the persistent status region at the top of the workspace.
+      <div className="of-alert of-alert-success">
+        <CheckCircle2 aria-hidden size={16} strokeWidth={1.75} />
+        <span>{feedback.text}</span>
+      </div>
+    );
   }
 
   function applyTemplate(key: string) {
@@ -177,10 +259,16 @@ export function OfficeCaseWorkspace({
   async function submitMessage(e: React.FormEvent) {
     e.preventDefault();
     if (!msgBody.trim()) {
-      setError("Write the message before logging it.");
+      fieldError("message", "msg-body", "Write the message before logging it.");
       return;
     }
-    if (guardSensitive(msgSubject, msgBody)) return;
+    if (
+      guardSensitive("message", [
+        ["msg-subject", msgSubject],
+        ["msg-body", msgBody],
+      ])
+    )
+      return;
     const ok = await run(
       "message",
       () =>
@@ -203,10 +291,10 @@ export function OfficeCaseWorkspace({
   async function submitNote(e: React.FormEvent) {
     e.preventDefault();
     if (!noteBody.trim()) {
-      setError("Write a note before saving it.");
+      fieldError("note", "note-body", "Write a note before saving it.");
       return;
     }
-    if (guardSensitive(noteBody)) return;
+    if (guardSensitive("note", [["note-body", noteBody]])) return;
     const ok = await run("note", () => onNote({ body: noteBody.trim() }), "Internal note added.");
     if (ok) setNoteBody("");
   }
@@ -214,14 +302,18 @@ export function OfficeCaseWorkspace({
   async function submitVerification(e: React.FormEvent) {
     e.preventDefault();
     if (decision === "") {
-      setError("Choose a verification outcome.");
+      fieldError("verify", "verification-decision", "Choose a verification outcome.");
       return;
     }
     if (isConclusiveDecision(decision) && !coreChecksDone) {
-      setError("Complete the NIN and biometric checks before recording this decision.");
+      fieldError(
+        "verify",
+        checkedNin ? "chk-bio" : "chk-nin",
+        "Complete the NIN and biometric checks before recording this decision.",
+      );
       return;
     }
-    if (guardSensitive(verificationNote)) return;
+    if (guardSensitive("verify", [["verification-note", verificationNote]])) return;
     await run(
       "verify",
       () =>
@@ -253,26 +345,22 @@ export function OfficeCaseWorkspace({
         </button>
       </div>
 
-      {error && (
-        <div className="of-alert of-alert-danger" role="alert">
-          <AlertTriangle aria-hidden size={16} strokeWidth={1.75} />
-          <span>{error}</span>
-        </div>
-      )}
-      {notice && (
-        <div className="of-alert of-alert-success" role="status">
-          <CheckCircle2 aria-hidden size={16} strokeWidth={1.75} />
-          <span>{notice}</span>
-        </div>
-      )}
+      {/* Always in the DOM so screen readers reliably announce save confirmations. */}
+      <div className="of-sr-only" role="status">
+        {feedback?.kind === "success" ? feedback.text : ""}
+      </div>
 
       {/* Case header */}
-      <section className="of-card of-case-header" aria-label="Case summary">
+      <section className="of-card of-case-header" aria-labelledby="ws-customer-heading">
         <div className="of-case-meta">
           <span className="of-mono" style={{ fontSize: 15, fontWeight: 600 }}>
+            <span className="of-sr-only">Case reference </span>
             {kase.case_ref}
           </span>
-          <span className={cn("of-badge", `of-badge-${kase.status}`)}>{officeStatusLabels[kase.status]}</span>
+          <span className={cn("of-badge", `of-badge-${kase.status}`)}>
+            <span className="of-sr-only">Status: </span>
+            {officeStatusLabels[kase.status]}
+          </span>
           <span className={cn("of-badge", `of-badge-${kase.priority}`)}>
             {officePriorityLabels[kase.priority]} priority
           </span>
@@ -281,7 +369,9 @@ export function OfficeCaseWorkspace({
           </span>
         </div>
         <div>
-          <h2 className="of-case-customer">{kase.customer_name}</h2>
+          <h2 className="of-case-customer" id="ws-customer-heading">
+            {kase.customer_name}
+          </h2>
           <p className="of-muted" style={{ margin: 0, fontSize: 13 }}>
             {incidentTypeLabels[kase.incident_type]} · {me.office.provider_name} · {me.office.branch_name}
           </p>
@@ -330,10 +420,12 @@ export function OfficeCaseWorkspace({
       <div className="of-case-grid">
         {/* Left: customer communication + notes */}
         <div className="of-stack">
-          <section className="of-card" aria-label="Customer communication">
+          <section className="of-card" aria-labelledby="ws-comms-heading">
             <div className="of-card-head">
               <div>
-                <h3 className="of-section-title">Customer communication</h3>
+                <h3 className="of-section-title" id="ws-comms-heading">
+                  Customer communication
+                </h3>
                 <p className="of-subtle" style={{ margin: "2px 0 0" }}>
                   Messages sent or received through official channels
                 </p>
@@ -378,14 +470,16 @@ export function OfficeCaseWorkspace({
                 </div>
               )}
 
-              <form onSubmit={submitMessage} className="of-subpanel" noValidate>
+              <form onSubmit={submitMessage} className="of-subpanel" noValidate aria-labelledby="ws-message-heading">
                 <div>
-                  <h4 className="of-section-title">Log a message</h4>
+                  <h4 className="of-section-title" id="ws-message-heading" tabIndex={-1}>
+                    Log a message
+                  </h4>
                   <p className="of-subtle" style={{ margin: "2px 0 0" }}>
                     Use a template or write your own message.
                   </p>
                 </div>
-                <div className="of-template-row" aria-label="Message templates">
+                <div className="of-template-row" role="group" aria-label="Message templates">
                   {OFFICE_MESSAGE_TEMPLATES.map((t) => (
                     <button
                       key={t.key}
@@ -448,11 +542,13 @@ export function OfficeCaseWorkspace({
                     disabled={busy !== null}
                     maxLength={200}
                     placeholder="Used for email messages"
+                    {...errorProps("msg-subject")}
                   />
+                  {fieldErrorText("msg-subject")}
                 </div>
                 <div className="of-field">
                   <label className="of-label" htmlFor="msg-body">
-                    Message
+                    Message <span className="of-req">(required)</span>
                   </label>
                   <textarea
                     id="msg-body"
@@ -461,8 +557,11 @@ export function OfficeCaseWorkspace({
                     onChange={(e) => setMsgBody(e.target.value)}
                     disabled={busy !== null}
                     maxLength={4000}
+                    required
                     placeholder="Write the message exactly as sent or received."
+                    {...errorProps("msg-body")}
                   />
+                  {fieldErrorText("msg-body")}
                 </div>
                 {msgDirection === "outbound" && (
                   <label className={cn("of-check", msgAwaitReply && "of-check-on", busy !== null && "of-check-disabled")}>
@@ -480,6 +579,7 @@ export function OfficeCaseWorkspace({
                     </span>
                   </label>
                 )}
+                {scopeFeedback("message")}
                 <div>
                   <button
                     type="submit"
@@ -494,10 +594,12 @@ export function OfficeCaseWorkspace({
             </div>
           </section>
 
-          <section className="of-card" aria-label="Internal notes">
+          <section className="of-card" aria-labelledby="ws-notes-heading">
             <div className="of-card-head">
               <div>
-                <h3 className="of-section-title">Internal notes</h3>
+                <h3 className="of-section-title" id="ws-notes-heading" tabIndex={-1}>
+                  Internal notes
+                </h3>
                 <p className="of-subtle" style={{ margin: "2px 0 0" }}>
                   Only office staff can see these notes
                 </p>
@@ -521,9 +623,9 @@ export function OfficeCaseWorkspace({
                   ))}
                 </div>
               )}
-              <form onSubmit={submitNote} className="of-subpanel" noValidate>
+              <form onSubmit={submitNote} className="of-subpanel" noValidate aria-label="Add an internal note">
                 <label className="of-label" htmlFor="note-body">
-                  Add a note
+                  Add a note <span className="of-req">(required)</span>
                 </label>
                 <textarea
                   id="note-body"
@@ -532,8 +634,12 @@ export function OfficeCaseWorkspace({
                   onChange={(e) => setNoteBody(e.target.value)}
                   disabled={busy !== null}
                   maxLength={4000}
+                  required
                   placeholder="Add context for your office. Do not include PINs, OTPs, passwords, BVN or raw NIN."
+                  {...errorProps("note-body")}
                 />
+                {fieldErrorText("note-body")}
+                {scopeFeedback("note")}
                 <div>
                   <button
                     type="submit"
@@ -550,13 +656,18 @@ export function OfficeCaseWorkspace({
 
         {/* Right: status, assignment, verification */}
         <div className="of-stack">
-          <section className="of-card" aria-label="Case status and priority">
+          <section className="of-card" aria-labelledby="ws-status-heading">
             <div className="of-card-head">
-              <h3 className="of-section-title">Case status</h3>
-              <span className={cn("of-badge", `of-badge-${kase.status}`)}>{officeStatusLabels[kase.status]}</span>
+              <h3 className="of-section-title" id="ws-status-heading" tabIndex={-1}>
+                Case status
+              </h3>
+              <span className={cn("of-badge", `of-badge-${kase.status}`)}>
+                <span className="of-sr-only">Current status: </span>
+                {officeStatusLabels[kase.status]}
+              </span>
             </div>
             <div className="of-card-body">
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }} role="group" aria-label="Status actions">
                 {transitions.map((to) => {
                   const primary = to === "open" || to === "waiting_customer";
                   return (
@@ -592,9 +703,10 @@ export function OfficeCaseWorkspace({
                 <label className="of-label" htmlFor="case-priority">
                   Priority
                 </label>
-                <div style={{ display: "flex", gap: 8 }}>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
                   <select
                     id="case-priority"
+                    style={{ flex: "1 1 160px", width: "auto" }}
                     className="of-input"
                     value={priorityDraft}
                     onChange={(e) => setPriorityDraft(e.target.value as OfficeCasePriority)}
@@ -614,16 +726,25 @@ export function OfficeCaseWorkspace({
                       run("priority", () => onUpdate({ priority: priorityDraft }), "Priority updated.")
                     }
                   >
-                    {busy === "priority" ? "Saving…" : "Update"}
+                    {busy === "priority" ? (
+                      "Saving…"
+                    ) : (
+                      <>
+                        Update<span className="of-sr-only"> priority</span>
+                      </>
+                    )}
                   </button>
                 </div>
               </div>
+              {scopeFeedback("status", "priority")}
             </div>
           </section>
 
-          <section className="of-card" aria-label="Case assignment">
+          <section className="of-card" aria-labelledby="ws-assign-heading">
             <div className="of-card-head">
-              <h3 className="of-section-title">Assignment</h3>
+              <h3 className="of-section-title" id="ws-assign-heading" tabIndex={-1}>
+                Assignment
+              </h3>
               <span className="of-subtle">{officeRoleLabels[me.staff.role]}</span>
             </div>
             <div className="of-card-body">
@@ -690,13 +811,17 @@ export function OfficeCaseWorkspace({
                 Agents can claim unassigned cases or release their own. Supervisors and office admins can assign to
                 any active staff member in this office.
               </p>
+              {scopeFeedback("assign")}
             </div>
           </section>
 
-          <section className="of-card" aria-label="Provider verification">
+          <section className="of-card" aria-labelledby="ws-verify-heading">
             <div className="of-card-head">
-              <h3 className="of-section-title">Provider verification</h3>
+              <h3 className="of-section-title" id="ws-verify-heading" tabIndex={-1}>
+                Provider verification
+              </h3>
               <span className={cn("of-badge", conclusiveRecorded ? "of-badge-resolved" : "of-badge-normal")}>
+                <span className="of-sr-only">Verification: </span>
                 {kase.verification_decision === "none"
                   ? "Not recorded"
                   : officeDecisionLabels[kase.verification_decision]}
@@ -728,8 +853,13 @@ export function OfficeCaseWorkspace({
                 </p>
               ) : null}
 
-              <form onSubmit={submitVerification} noValidate style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                <p className="of-subtle" style={{ margin: 0 }}>
+              <form
+                onSubmit={submitVerification}
+                noValidate
+                aria-labelledby="ws-verify-heading"
+                style={{ display: "flex", flexDirection: "column", gap: 10 }}
+              >
+                <p className="of-subtle" id="verification-help" style={{ margin: 0 }}>
                   Tick each step you completed in the official systems. NIN and biometric checks are required before
                   a conclusive decision. Do not type raw NIN, biometrics, PINs, OTPs or passwords here.
                 </p>
@@ -763,32 +893,35 @@ export function OfficeCaseWorkspace({
                     set: setCheckedProxy,
                   },
                 ].map((item) => (
-                  <label
-                    key={item.id}
-                    htmlFor={item.id}
-                    className={cn(
-                      "of-check",
-                      item.checked && "of-check-on",
-                      (!canEditVerification || busy !== null) && "of-check-disabled",
-                    )}
-                  >
-                    <input
-                      id={item.id}
-                      type="checkbox"
-                      checked={item.checked}
-                      onChange={(e) => item.set(e.target.checked)}
-                      disabled={!canEditVerification || busy !== null}
-                    />
-                    <span>
-                      {item.label}
-                      {item.required && <span className="of-subtle"> (required)</span>}
-                    </span>
-                  </label>
+                  <Fragment key={item.id}>
+                    <label
+                      htmlFor={item.id}
+                      className={cn(
+                        "of-check",
+                        item.checked && "of-check-on",
+                        (!canEditVerification || busy !== null) && "of-check-disabled",
+                      )}
+                    >
+                      <input
+                        id={item.id}
+                        type="checkbox"
+                        checked={item.checked}
+                        onChange={(e) => item.set(e.target.checked)}
+                        disabled={!canEditVerification || busy !== null}
+                        {...errorProps(item.id)}
+                      />
+                      <span>
+                        {item.label}
+                        {item.required && <span className="of-req"> (required for a conclusive decision)</span>}
+                      </span>
+                    </label>
+                    {fieldErrorText(item.id)}
+                  </Fragment>
                 ))}
 
                 <div className="of-field">
                   <label className="of-label" htmlFor="verification-decision">
-                    Verification outcome
+                    Verification outcome <span className="of-req">(required)</span>
                   </label>
                   <select
                     id="verification-decision"
@@ -796,6 +929,11 @@ export function OfficeCaseWorkspace({
                     value={decision}
                     onChange={(e) => setDecision(e.target.value as OfficeVerificationChoice | "")}
                     disabled={!canEditVerification || busy !== null}
+                    required
+                    {...errorProps(
+                      "verification-decision",
+                      chosenDecisionConclusive && !coreChecksDone && "verification-decision-hint",
+                    )}
                   >
                     <option value="">Choose outcome…</option>
                     {OFFICE_VERIFICATION_CHOICES.map((c) => (
@@ -805,10 +943,15 @@ export function OfficeCaseWorkspace({
                     ))}
                   </select>
                   {chosenDecisionConclusive && !coreChecksDone && (
-                    <p className="of-subtle" style={{ margin: 0, color: "var(--of-warning)" }}>
+                    <p
+                      id="verification-decision-hint"
+                      className="of-subtle"
+                      style={{ margin: 0, color: "var(--of-warning)" }}
+                    >
                       Tick the NIN and biometric checks to enable this decision.
                     </p>
                   )}
+                  {fieldErrorText("verification-decision")}
                 </div>
 
                 <div className="of-field">
@@ -823,9 +966,12 @@ export function OfficeCaseWorkspace({
                     disabled={!canEditVerification || busy !== null}
                     maxLength={2000}
                     placeholder="Add a short note about the verification outcome. No raw NIN, biometrics or codes."
+                    {...errorProps("verification-note")}
                   />
+                  {fieldErrorText("verification-note")}
                 </div>
 
+                {scopeFeedback("verify")}
                 <div>
                   <button
                     type="submit"
@@ -843,10 +989,12 @@ export function OfficeCaseWorkspace({
       </div>
 
       {/* Audit trail */}
-      <section className="of-card" aria-label="Audit trail">
+      <section className="of-card" aria-labelledby="ws-audit-heading">
         <div className="of-card-head">
           <div>
-            <h3 className="of-section-title">Audit trail</h3>
+            <h3 className="of-section-title" id="ws-audit-heading">
+              Audit trail
+            </h3>
             <p className="of-subtle" style={{ margin: "2px 0 0" }}>
               Append-only record of actions on this case · {detail.events.length} event
               {detail.events.length === 1 ? "" : "s"}

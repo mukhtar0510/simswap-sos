@@ -5,9 +5,7 @@ import { CircleCheck, X } from "lucide-react";
 import { takeFlash, type FlashKey } from "@/lib/auth";
 
 const MESSAGES: Record<FlashKey, string> = {
-  password_updated: "Your password was updated.",
   account_deleted: "Your account and all its data were deleted.",
-  email_confirmed: "Your email was confirmed.",
 };
 
 /** Shows a one-time message set before a redirect. Reads sessionStorage after mount, so it needs no Suspense. */

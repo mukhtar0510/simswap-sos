@@ -12,7 +12,7 @@
   --of-muted: #51607a;
   --of-subtle: #5f6c84;
   --of-border: #d6dce6;
-  --of-border-strong: #7f8da3;
+  --of-border-strong: #748299;
   --of-navy: #0e1a2b;
   --of-navy-text: #e6edf7;
   --of-navy-muted: #9fb0c8;
@@ -30,12 +30,80 @@
   --of-success: #067647;
   --of-success-soft: #e7f6ee;
   --of-success-border: #a6d9bd;
+  /* Text/icons on an accent fill, form field fill, placeholder, focus rings, translucent top bar. */
+  --of-on-accent: #ffffff;
+  --of-field: #ffffff;
+  --of-placeholder: #5f6c84;
+  --of-focus: #1d4ed8;
+  --of-focus-on-navy: #8fb2ff;
+  --of-topbar-bg: rgb(255 255 255 / 0.95);
+  --of-open: #274569;
+  --of-open-soft: #eef3fa;
+  --of-open-border: #b9c6da;
+  --of-inbound: #334155;
+  --of-inbound-soft: #eef2f7;
+  --of-inbound-border: #cdd5e1;
+  --of-message-inbound: #f7f9ff;
+  --of-selection: #b3c7f6;
   background: var(--of-bg);
   color: var(--of-ink);
   color-scheme: light;
   font-family: var(--font-plex-sans), system-ui, -apple-system, "Segoe UI", sans-serif;
   line-height: 1.5;
   min-height: 100vh;
+}
+/*
+ * Dark theme. The root layout sets html[data-theme="dark"] (saved choice or OS preference) before first
+ * paint; the office portal follows it with the same semantic tokens. Contrast ratios for every text and
+ * UI pair were computed (WCAG 2.x relative luminance) for both themes: text >= 4.5:1, borders and
+ * focus rings >= 3:1.
+ */
+html[data-theme="dark"] .office-portal {
+  --of-bg: #0b111b;
+  --of-surface: #121b28;
+  --of-surface-2: #172232;
+  --of-surface-3: #1e2b3e;
+  --of-ink: #e8eef7;
+  --of-muted: #aab7cb;
+  --of-subtle: #9eacc2;
+  --of-border: #2c3c54;
+  --of-border-strong: #7486a3;
+  --of-navy: #070c14;
+  --of-navy-text: #e6edf7;
+  --of-navy-muted: #a3b3ca;
+  --of-navy-border: #2a4262;
+  --of-accent: #8fb2ff;
+  --of-accent-strong: #b4cbff;
+  --of-accent-soft: #19294a;
+  --of-accent-border: #3d5d99;
+  --of-danger: #ffa197;
+  --of-danger-soft: #3a1714;
+  --of-danger-border: #8a3a32;
+  --of-warning: #f0c36a;
+  --of-warning-soft: #30240c;
+  --of-warning-border: #7a5c22;
+  --of-success: #74d6a4;
+  --of-success-soft: #0f2b20;
+  --of-success-border: #2f7353;
+  --of-on-accent: #0b1220;
+  --of-field: #0e1622;
+  --of-placeholder: #94a2b8;
+  --of-focus: #8fb2ff;
+  --of-focus-on-navy: #8fb2ff;
+  --of-topbar-bg: rgb(18 27 40 / 0.95);
+  --of-open: #b9cbe6;
+  --of-open-soft: #1a2638;
+  --of-open-border: #3e5372;
+  --of-inbound: #cbd5e1;
+  --of-inbound-soft: #1b2535;
+  --of-inbound-border: #435570;
+  --of-message-inbound: #141f31;
+  --of-selection: #36548c;
+  color-scheme: dark;
+}
+.office-portal ::selection {
+  background: var(--of-selection);
+  color: var(--of-ink);
 }
 .office-portal *,
 .office-portal *::before,
@@ -49,8 +117,87 @@
   font: inherit;
 }
 .office-portal :focus-visible {
-  outline: 2px solid var(--of-accent);
+  outline: 2px solid var(--of-focus);
   outline-offset: 2px;
+}
+/* The navy rail and login aside need a lighter ring to keep 3:1 against navy. */
+.of-sidebar :focus-visible,
+.of-login-aside :focus-visible {
+  outline-color: var(--of-focus-on-navy);
+}
+/* Targets of programmatic focus (main after the skip link) do not need a ring; headings keep one so
+   keyboard users can see where focus moved. */
+.office-portal main[tabindex="-1"]:focus {
+  outline: none;
+}
+/* Keep focused controls clear of the sticky top bar (WCAG 2.4.11). */
+.of-main :focus {
+  scroll-margin-top: 76px;
+  scroll-margin-bottom: 16px;
+}
+
+/* ---------- accessibility helpers ---------- */
+.of-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+.of-skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 100;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 6px;
+  background: var(--of-surface);
+  color: var(--of-ink);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+  box-shadow: 0 4px 14px rgb(15 23 42 / 0.25);
+  transform: translateY(-200%);
+}
+.of-skip-link:focus,
+.of-skip-link:focus-visible {
+  transform: none;
+  outline: 2px solid var(--of-focus);
+  outline-offset: 2px;
+}
+/* Required/optional marker inside a label: real text, not just an asterisk. */
+.of-req {
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.of-hint {
+  margin: 0;
+  color: var(--of-subtle);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.of-field-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  color: var(--of-danger);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+.of-field-error svg {
+  flex-shrink: 0;
+  margin-top: 2px;
 }
 .of-mono {
   font-family: var(--font-plex-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -101,7 +248,7 @@
   height: 32px;
   border-radius: 7px;
   background: var(--of-accent);
-  color: #fff;
+  color: var(--of-on-accent);
   font-family: var(--font-plex-mono), ui-monospace, monospace;
   font-size: 11px;
   font-weight: 600;
@@ -125,8 +272,8 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 40px;
-  padding: 0 14px;
+  min-height: 44px;
+  padding: 6px 14px;
   border-radius: 6px;
   border: 1px solid transparent;
   background: transparent;
@@ -134,9 +281,12 @@
   font-size: 14px;
   font-weight: 600;
   line-height: 1.2;
+  text-align: center;
   text-decoration: none;
   cursor: pointer;
-  white-space: nowrap;
+  /* Long labels wrap instead of overflowing at 320px / 400% zoom. */
+  white-space: normal;
+  overflow-wrap: anywhere;
   transition:
     background-color 0.15s ease,
     border-color 0.15s ease,
@@ -147,19 +297,19 @@
   cursor: not-allowed;
 }
 .of-btn-sm {
-  min-height: 34px;
-  padding: 0 10px;
+  min-height: 36px;
+  padding: 4px 10px;
   font-size: 13px;
 }
 .of-btn-primary {
   background: var(--of-accent);
-  color: #fff;
+  color: var(--of-on-accent);
 }
 .of-btn-primary:hover:not(:disabled) {
   background: var(--of-accent-strong);
 }
 .of-btn-secondary {
-  background: #fff;
+  background: var(--of-field);
   border-color: var(--of-border-strong);
   color: var(--of-ink);
 }
@@ -200,22 +350,30 @@
 }
 .of-input {
   width: 100%;
-  min-height: 42px;
+  min-height: 44px;
   padding: 9px 11px;
   border: 1px solid var(--of-border-strong);
   border-radius: 6px;
-  background: #fff;
+  background: var(--of-field);
   color: var(--of-ink);
   font-size: 14px;
 }
 .of-input::placeholder {
-  color: #64718a;
+  color: var(--of-placeholder);
   opacity: 1;
 }
 .of-input:focus {
-  outline: 2px solid var(--of-accent);
+  outline: 2px solid var(--of-focus);
   outline-offset: 0;
-  border-color: var(--of-accent);
+  border-color: var(--of-focus);
+}
+/* Invalid state: red border plus the text error below the field (not colour alone). */
+.of-input[aria-invalid="true"] {
+  border-color: var(--of-danger);
+  border-width: 2px;
+}
+.of-check:has(input[aria-invalid="true"]) {
+  border-color: var(--of-danger);
 }
 .of-input:disabled {
   background: var(--of-surface-2);
@@ -246,6 +404,9 @@
   flex-shrink: 0;
   accent-color: var(--of-accent);
 }
+.of-check:focus-within {
+  border-color: var(--of-focus);
+}
 .of-check-on {
   border-color: var(--of-accent);
   background: var(--of-accent-soft);
@@ -268,6 +429,10 @@
   font-size: 12px;
   font-weight: 600;
   line-height: 1.5;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.of-table .of-badge {
   white-space: nowrap;
 }
 .of-badge-new {
@@ -276,9 +441,9 @@
   color: var(--of-accent-strong);
 }
 .of-badge-open {
-  border-color: #b9c6da;
-  background: #eef3fa;
-  color: #274569;
+  border-color: var(--of-open-border);
+  background: var(--of-open-soft);
+  color: var(--of-open);
 }
 .of-badge-waiting_customer {
   border-color: var(--of-warning-border);
@@ -317,9 +482,9 @@
   color: var(--of-accent-strong);
 }
 .of-badge-inbound {
-  border-color: #cdd5e1;
-  background: #eef2f7;
-  color: #334155;
+  border-color: var(--of-inbound-border);
+  background: var(--of-inbound-soft);
+  color: var(--of-inbound);
 }
 .of-alert {
   display: flex;
@@ -475,7 +640,9 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 18px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
 }
 .of-login-networks .of-logo-tile {
   width: 64px;
@@ -518,9 +685,10 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
+  min-width: 22px;
+  min-height: 22px;
+  padding: 0 4px;
+  border-radius: 999px;
   background: var(--of-surface-3);
   color: var(--of-muted);
   font-family: var(--font-plex-mono), ui-monospace, monospace;
@@ -530,7 +698,7 @@
 .of-step-active .of-step-num,
 .of-step-done .of-step-num {
   background: var(--of-accent);
-  color: #fff;
+  color: var(--of-on-accent);
 }
 .of-step-active {
   font-weight: 600;
@@ -552,7 +720,7 @@
   padding: 13px;
   border: 1px solid var(--of-border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--of-surface);
   color: var(--of-ink);
   text-align: left;
   cursor: pointer;
@@ -591,7 +759,7 @@
   position: relative;
 }
 .of-password-wrap .of-input {
-  padding-right: 44px;
+  padding-right: 50px;
 }
 .of-password-toggle {
   position: absolute;
@@ -601,8 +769,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   border: 0;
   border-radius: 5px;
   background: transparent;
@@ -631,6 +799,7 @@
   padding: 20px 16px;
   background: var(--of-navy);
   color: var(--of-navy-text);
+  border-right: 1px solid var(--of-navy-border);
 }
 .of-sidebar .of-mark {
   padding: 2px 4px;
@@ -685,8 +854,8 @@
   align-items: center;
   gap: 10px;
   width: 100%;
-  min-height: 40px;
-  padding: 0 10px;
+  min-height: 44px;
+  padding: 4px 10px;
   border: 0;
   border-radius: 6px;
   background: transparent;
@@ -703,6 +872,9 @@
 .of-nav-btn.of-active {
   background: rgb(255 255 255 / 0.11);
   color: #fff;
+  font-weight: 600;
+  /* Shape cue for the current section, in addition to the background change. */
+  box-shadow: inset 3px 0 0 var(--of-focus-on-navy);
 }
 .of-nav-count {
   margin-left: auto;
@@ -748,11 +920,12 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 34px;
+  min-height: 40px;
   padding: 0 10px;
   color: var(--of-navy-muted);
   font-size: 13px;
-  text-decoration: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .of-sidebar-link:hover {
   color: #fff;
@@ -773,7 +946,7 @@
   gap: 10px;
   padding: 10px 24px;
   border-bottom: 1px solid var(--of-border);
-  background: rgb(255 255 255 / 0.95);
+  background: var(--of-topbar-bg);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
 }
@@ -833,14 +1006,16 @@
 .of-toolbar {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
+  align-items: flex-end;
+  gap: 12px;
+}
+.of-search-field {
+  flex: 1 1 280px;
+  min-width: min(220px, 100%);
+  max-width: 460px;
 }
 .of-search {
   position: relative;
-  flex: 1 1 280px;
-  min-width: 220px;
-  max-width: 460px;
 }
 .of-search svg {
   position: absolute;
@@ -859,11 +1034,11 @@
   gap: 6px;
 }
 .of-chip {
-  min-height: 34px;
-  padding: 0 12px;
+  min-height: 36px;
+  padding: 4px 12px;
   border: 1px solid var(--of-border-strong);
   border-radius: 999px;
-  background: #fff;
+  background: var(--of-field);
   color: var(--of-muted);
   font-size: 13px;
   font-weight: 500;
@@ -877,6 +1052,12 @@
   border-color: var(--of-accent);
   background: var(--of-accent-soft);
   color: var(--of-accent-strong);
+  font-weight: 600;
+}
+/* Tick mark so the selected filter is not shown by colour alone. Empty alt text: aria-pressed already says it. */
+.of-chip[aria-pressed="true"]::before {
+  content: "\2713\00a0";
+  content: "\2713\00a0" / "";
 }
 .of-table-wrap {
   overflow-x: auto;
@@ -905,13 +1086,33 @@
   border-bottom: 1px solid var(--of-border);
   vertical-align: top;
 }
-.of-table tbody tr:last-child td {
+.of-table tbody th {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--of-border);
+  background: transparent;
+  color: var(--of-ink);
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: normal;
+  vertical-align: top;
+}
+.of-table tbody tr:last-child td,
+.of-table tbody tr:last-child th {
   border-bottom: 0;
+}
+.of-table-wrap:focus-visible {
+  outline-offset: -2px;
 }
 .of-table tbody tr:hover {
   background: var(--of-surface-2);
 }
 .of-link-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  min-width: 24px;
   padding: 0;
   border: 0;
   background: none;
@@ -921,8 +1122,14 @@
   text-align: left;
   cursor: pointer;
 }
-.of-link-btn:hover {
+.of-link-btn {
   text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 3px;
+}
+.of-link-btn:hover,
+.of-link-btn:focus-visible {
+  text-decoration-color: currentColor;
 }
 .of-empty {
   padding: 34px 16px;
@@ -993,11 +1200,11 @@
   padding: 10px 12px;
   border: 1px solid var(--of-border);
   border-radius: 6px;
-  background: #fff;
+  background: var(--of-surface);
 }
 .of-message-inbound {
   border-color: var(--of-accent-border);
-  background: #f7f9ff;
+  background: var(--of-message-inbound);
 }
 .of-message-head {
   display: flex;
@@ -1087,7 +1294,7 @@
   margin-top: 2px;
   border: 2px solid var(--of-accent);
   border-radius: 50%;
-  background: #fff;
+  background: var(--of-surface);
 }
 .of-audit-summary {
   margin: 0;
@@ -1119,6 +1326,7 @@
   font-size: 14px;
 }
 .of-spin {
+  display: inline-block;
   animation: of-spin 0.9s linear infinite;
 }
 @keyframes of-spin {
@@ -1131,7 +1339,58 @@
   .office-portal *::before,
   .office-portal *::after {
     animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+  /* Spinners stay still; the "Loading…" text carries the message. */
+  .of-spin {
+    animation: none !important;
+  }
+  .of-net-card:hover {
+    transform: none;
+  }
+}
+
+/* ---------- larger targets for touch (WCAG 2.5.5 / 2.5.8) ---------- */
+@media (pointer: coarse) {
+  .of-btn-sm,
+  .of-chip,
+  .of-sidebar-link,
+  .of-link-btn,
+  .of-password-toggle {
+    min-height: 44px;
+  }
+  .of-password-toggle {
+    width: 44px;
+    height: 44px;
+    right: 0;
+  }
+}
+
+/* ---------- Windows High Contrast / forced colours ---------- */
+@media (forced-colors: active) {
+  .of-nav-btn,
+  .of-chip {
+    border: 1px solid ButtonText;
+  }
+  .of-nav-btn.of-active,
+  .of-chip[aria-pressed="true"] {
+    border: 2px solid Highlight;
+  }
+  .of-badge,
+  .of-alert,
+  .of-card,
+  .of-check {
+    border-color: CanvasText;
+  }
+  .of-mark-icon,
+  .of-step-num,
+  .of-audit-dot {
+    forced-color-adjust: none;
+    background: Canvas;
+    color: CanvasText;
+    border: 1px solid CanvasText;
   }
 }
 
@@ -1180,7 +1439,9 @@
   }
   .of-nav-btn {
     width: auto;
-    min-height: 38px;
+  }
+  .of-nav-btn.of-active {
+    box-shadow: inset 0 -3px 0 var(--of-focus-on-navy);
   }
   .of-sidebar-foot {
     flex-direction: row;
@@ -1192,6 +1453,7 @@
     border-top: 0;
   }
   .of-topbar {
+    position: static;
     padding: 10px 16px;
   }
   .of-content {
@@ -1206,6 +1468,15 @@
   }
   .of-case-grid > .of-stack:last-child {
     order: -1;
+  }
+}
+@media (max-height: 560px) {
+  /* Short viewports (e.g. 200% zoom on a laptop): a sticky bar would cover too much of the page. */
+  .of-topbar {
+    position: static;
+  }
+  .of-main :focus {
+    scroll-margin-top: 16px;
   }
 }
 @media (max-width: 520px) {

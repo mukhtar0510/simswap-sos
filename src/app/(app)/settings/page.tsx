@@ -4,10 +4,9 @@ import { useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DangerSection } from "@/components/settings/DangerSection";
-import { EmailSection } from "@/components/settings/EmailSection";
-import { PasswordSection } from "@/components/settings/PasswordSection";
 import { PrivacySection } from "@/components/settings/PrivacySection";
 import { ProfileSection } from "@/components/settings/ProfileSection";
+import { SignInSection } from "@/components/settings/SignInSection";
 import { useAuth } from "@/lib/auth";
 
 export default function SettingsPage() {
@@ -29,8 +28,7 @@ export default function SettingsPage() {
         </div>
       </div>
       <ProfileSection />
-      <EmailSection />
-      <PasswordSection />
+      <SignInSection />
       <PrivacySection />
       <DangerSection />
       <div>

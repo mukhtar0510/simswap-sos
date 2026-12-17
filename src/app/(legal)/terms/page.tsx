@@ -32,7 +32,7 @@ export default function TermsPage() {
 
       <LegalSection title="Your account">
         <p>
-          Give accurate details and keep your password to yourself. You are responsible for activity under your account. Tell us if you
+          Give accurate details and keep the Google account you sign in with secure. You are responsible for activity under your account. Tell us if you
           think someone else has accessed it.
         </p>
       </LegalSection>

@@ -22,13 +22,13 @@ export default function OfficeIndexPage() {
   }, [router]);
 
   return (
-    <div className="of-loading" role="status">
-      <div className="of-loading-box">
+    <main id="main" className="of-loading">
+      <div className="of-loading-box" role="status">
         <span className="of-spin" aria-hidden>
           ◌
         </span>
         Opening SIM Office Desk…
       </div>
-    </div>
+    </main>
   );
 }

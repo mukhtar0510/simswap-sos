@@ -1,8 +1,9 @@
 # Security and privacy
 
 ## Controls
-- Auth: Supabase session; every route calls `requireUser()` (server-verified `getUser()`). `src/proxy.ts` redirects anonymous page visits (including `/reset-password`; `/auth/*` is open because it creates the session); it is not the authorization layer.
-- Email links: `/auth/confirm` (token_hash + `verifyOtp`) and `/auth/callback` (`exchangeCodeForSession`) redirect only to same-origin relative paths (`src/lib/server/redirect.ts`, checked after URL normalisation). Failures go to `/login?error=link_invalid`.
+- Auth: Supabase session; every route calls `requireUser()` (server-verified `getUser()`). `src/proxy.ts` redirects anonymous page visits (`/auth/*` is open because it creates the session); it is not the authorization layer.
+- Customer sign-in is Google OAuth only (Supabase, PKCE). `/auth/callback` (`exchangeCodeForSession`) redirects only to same-origin relative paths (`src/lib/server/redirect.ts`, checked after URL normalisation). Failures go to `/login?error=signin_failed`. The app stores no customer passwords.
+- Office staff sign-in: a 6-digit email code to a company address. `/api/office/sign-in-code` refuses non-company domains and never reveals whether an address is staff. `requireOfficeStaff` re-checks on every office request that the account's email is confirmed and on the office network's company domain, plus an active `office_staff` row. Company domains are in `src/lib/office/domains.ts`; `OFFICE_TEST_EMAIL_DOMAINS` must be empty in production.
 - Authorization: `getOwnedIncident()` checks `user_id` explicitly (on the user's RLS client) and RLS enforces it again. Foreign resources return 404.
 - Writes: the `authenticated` database role is read-only on application data (see `supabase/migrations/20261215000000_harden.sql`). Every write goes through `serviceDb()` (`src/lib/server/db.ts`) after validation and an ownership check, and is explicitly scoped by `user_id` and `incident_id`. Ids are never taken from request bodies. This closes S1/M2: a user can no longer skip magic-byte, credential or status-machine checks, or forge `provenance`, by calling Supabase directly.
 - Storage: private `evidence` bucket; no direct upload/update/delete policies; uploads are validated and written by the server; 60-second signed URLs after an ownership check. `analyze` re-sniffs downloaded bytes against the recorded `mime_type` and skips mismatches.
@@ -27,7 +28,7 @@
 - No automatic expiry of incident data is implemented; decide a retention period before launch.
 
 ## Fixed in the hardening pass
-S1 and M2 (direct writes skipping API checks), S2 (shared rate limiting plus daily AI quota), S3 (CSP), S4 (Origin required and compared to `APP_ORIGIN`), S5 (audit insert revoked, writes checked), S6 (no `.or()` string building in knowledge search), S7 (full account deletion), audit error handling, the dead `submitted` branch, status compare-and-swap (two concurrent requests cannot both win a transition), and `/reset-password` protection.
+S1 and M2 (direct writes skipping API checks), S2 (shared rate limiting plus daily AI quota), S3 (CSP), S4 (Origin required and compared to `APP_ORIGIN`), S5 (audit insert revoked, writes checked), S6 (no `.or()` string building in knowledge search), S7 (full account deletion), audit error handling, the dead `submitted` branch, status compare-and-swap (two concurrent requests cannot both win a transition), and `/reset-password` protection (password reset was later removed with the move to Google sign-in).
 
 ## Public privacy and FAQ pages (2026-12-16)
 - `src/app/(legal)/privacy/page.tsx` was rewritten on 2026-12-16. It covers account data, incident records, evidence files, AI-generated material, minimal activity records, office portal records, storage (Supabase private storage, Vercel, office tables separate, customer incident records not visible to office staff), Gemini processing, demo-mode browser storage, sharing, deletion, cookies, security and the not-legal-advice limit.

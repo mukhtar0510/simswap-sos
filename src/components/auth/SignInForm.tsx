@@ -2,96 +2,85 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
-import { useForm } from "react-hook-form";
-import { z } from "zod";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { useQueryClient } from "@tanstack/react-query";
-import { Button } from "@/components/ui/button";
-import { Field, Input } from "@/components/ui/input";
+import { useEffect } from "react";
+import { ShieldCheck } from "lucide-react";
 import { safeNext, useAuth } from "@/lib/auth";
-import { createClient } from "@/lib/supabase/client";
 import { isDemoMode } from "@/lib/supabase/config";
-import { qk } from "@/lib/api/hooks";
 import { AuthHeading, FormError } from "./AuthHeading";
 import { DemoNotice } from "./DemoNotice";
-import { PasswordInput } from "./PasswordInput";
-import { emailSchema } from "./schemas";
+import { GoogleSignInButton } from "./GoogleButton";
 
-const schema = z.object({
-  email: emailSchema,
-  password: z.string().min(1, "Enter your password."),
-});
-type Values = z.infer<typeof schema>;
+const ERRORS: Record<string, string> = {
+  signin_failed: "Google sign-in did not finish. Try again.",
+  // Older email links still land here with this code.
+  link_invalid: "That link has expired or was already used. Sign in with Google instead.",
+};
 
-export function SignInForm({ next, error }: { next?: string; error?: string }) {
+/**
+ * Sign in and sign up are the same Google flow: a new Google account gets a SIMSwap SOS
+ * account on first sign-in. `mode` only changes the wording.
+ */
+export function SignInForm({ next, error, mode = "signin" }: { next?: string; error?: string; mode?: "signin" | "signup" }) {
   const router = useRouter();
-  const qc = useQueryClient();
   const { session } = useAuth();
   const demo = isDemoMode();
   const target = safeNext(next);
-  const [formError, setFormError] = useState<string | null>(null);
-  const {
-    register,
-    handleSubmit,
-    formState: { errors, isSubmitting },
-  } = useForm<Values>({ resolver: zodResolver(schema) });
 
   useEffect(() => {
     if (session) router.replace(target);
   }, [session, router, target]);
 
-  async function onSubmit(v: Values) {
-    setFormError(null);
-    try {
-      const { error: err } = await createClient().auth.signInWithPassword(v);
-      if (err) return setFormError("We could not sign you in. Check your email and password.");
-    } catch {
-      return setFormError("We could not sign you in. Check your connection and try again.");
-    }
-    await qc.invalidateQueries({ queryKey: qk.session });
-    router.replace(target);
-  }
-
   const q = next ? `?next=${encodeURIComponent(next)}` : "";
+  const signup = mode === "signup";
+  const message = error ? (ERRORS[error] ?? ERRORS.signin_failed) : null;
 
   return (
     <div className="flex flex-col gap-6">
-      <AuthHeading title="Sign in">Sign in to see your incident records.</AuthHeading>
+      <AuthHeading title={signup ? "Create an account" : "Sign in"}>
+        {signup
+          ? "Use your Google account. Your incident records stay private to you."
+          : "Sign in with your Google account to see your incident records."}
+      </AuthHeading>
 
-      {error === "link_invalid" && (
-        <FormError>That link has expired or was already used. Request a new one.</FormError>
-      )}
+      {message && <FormError>{message}</FormError>}
 
       {demo ? (
         <DemoNotice next={next} />
       ) : (
-        <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-4">
-          <Field label="Email" error={errors.email?.message}>
-            {(p) => <Input type="email" autoComplete="email" inputMode="email" {...p} {...register("email")} />}
-          </Field>
-          <Field label="Password" error={errors.password?.message}>
-            {(p) => <PasswordInput autoComplete="current-password" {...p} {...register("password")} />}
-          </Field>
-          <div className="-mt-2">
-            <Link
-              href="/forgot-password"
-              className="inline-flex min-h-11 items-center text-sm text-accent-strong underline-offset-2 hover:underline"
-            >
-              Forgot password?
+        <div className="flex flex-col gap-4">
+          <GoogleSignInButton next={target} label={signup ? "Sign up with Google" : "Continue with Google"} />
+          <p className="text-xs leading-5 text-text-muted">
+            By continuing you agree to the{" "}
+            <Link href="/terms" className="text-accent-strong underline underline-offset-2">
+              Terms
+            </Link>{" "}
+            and{" "}
+            <Link href="/privacy" className="text-accent-strong underline underline-offset-2">
+              Privacy Policy
             </Link>
-          </div>
-          {formError && <FormError>{formError}</FormError>}
-          <Button type="submit" variant="primary" loading={isSubmitting}>
-            Sign in
-          </Button>
-        </form>
+            . We only receive your name and email address from Google, never your Google password.
+          </p>
+          <p className="flex items-start gap-2 rounded-control border border-border bg-surface px-3 py-2.5 text-xs leading-5 text-text-muted">
+            <ShieldCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-accent-strong" strokeWidth={1.75} />
+            SIMSwap SOS never asks for your phone PIN, one-time codes, BVN or bank details.
+          </p>
+        </div>
       )}
 
       <p className="text-sm text-text-muted">
-        New here?{" "}
-        <Link href={`/signup${q}`} className="inline-flex min-h-11 items-center text-accent-strong underline-offset-2 hover:underline">
-          Create an account
+        {signup ? "Already have an account? " : "New here? "}
+        <Link
+          href={`${signup ? "/login" : "/signup"}${q}`}
+          className="inline-flex min-h-11 items-center text-accent-strong underline-offset-2 hover:underline"
+        >
+          {signup ? "Sign in" : "Create an account"}
+        </Link>
+      </p>
+
+      <p className="-mt-4 text-sm text-text-muted">
+        Work at a SIM service office?{" "}
+        <Link href="/office/login" className="inline-flex min-h-11 items-center text-accent-strong underline-offset-2 hover:underline">
+          Staff sign in
         </Link>
       </p>
     </div>

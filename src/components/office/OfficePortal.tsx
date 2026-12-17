@@ -112,8 +112,33 @@ export function OfficePortal() {
   const [statusFilter, setStatusFilter] = useState<"all" | OfficeCaseStatus>("all");
   const [assigneeFilter, setAssigneeFilter] = useState<AssigneeFilter>("all");
   const [signingOut, setSigningOut] = useState(false);
-  const [resetNotice, setResetNotice] = useState<string | null>(null);
+  const [resetNotice, setResetNotice] = useState<{ kind: "success" | "error"; text: string } | null>(null);
   const detailRequest = useRef(0);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  /**
+   * Where keyboard focus should go after the next render: the page heading after a view change, or the
+   * case link in the queue when the user goes back from a case. Without this, focus is lost when the
+   * button the user pressed is removed from the page.
+   */
+  const pendingFocus = useRef<{ type: "heading" } | { type: "case"; id: string } | null>(null);
+
+  useEffect(() => {
+    const target = pendingFocus.current;
+    if (!target) return;
+    if (target.type === "heading") {
+      // Wait for a case to finish loading so the heading names the case.
+      if (detailLoading) return;
+      pendingFocus.current = null;
+      // Start the new view at the top, then focus its heading so screen readers announce it.
+      window.scrollTo(0, 0);
+      headingRef.current?.focus();
+      return;
+    }
+    pendingFocus.current = null;
+    const link = document.getElementById(`case-link-${target.id}`);
+    if (link) link.focus();
+    else headingRef.current?.focus();
+  });
 
   useEffect(() => {
     let active = true;
@@ -177,6 +202,7 @@ export function OfficePortal() {
 
   async function openCase(id: string) {
     const reqId = ++detailRequest.current;
+    pendingFocus.current = { type: "heading" };
     setView("queue");
     setSelectedCaseId(id);
     setDetail(null);
@@ -202,7 +228,14 @@ export function OfficePortal() {
     setDetailLoading(false);
   }
 
+  /** Leaves the open case and puts focus back on that case in the queue. */
+  function backToQueue() {
+    if (selectedCaseId) pendingFocus.current = { type: "case", id: selectedCaseId };
+    closeCase();
+  }
+
   function goTo(next: View) {
+    pendingFocus.current = { type: "heading" };
     closeCase();
     setView(next);
   }
@@ -234,6 +267,7 @@ export function OfficePortal() {
 
   function handleCreated(d: OfficeCaseDetail) {
     detailRequest.current += 1;
+    pendingFocus.current = { type: "heading" };
     setCases((prev) => mergeCase(prev, d.case));
     setView("queue");
     setSelectedCaseId(d.case.id);
@@ -257,26 +291,26 @@ export function OfficePortal() {
       setCases(fresh);
       setSelectedCaseId(null);
       setDetail(null);
-      setResetNotice("Demo cases were reset to their starting state.");
+      setResetNotice({ kind: "success", text: "Demo cases were reset to their starting state." });
     } catch {
-      setResetNotice("Could not reset demo cases. Reload the page and try again.");
+      setResetNotice({ kind: "error", text: "Could not reset demo cases. Reload the page and try again." });
     }
   }
 
   if (loadState === "loading") {
     return (
-      <div className="of-loading" role="status">
-        <div className="of-loading-box">
+      <main id="main" className="of-loading">
+        <div className="of-loading-box" role="status">
           <Loader2 aria-hidden size={16} strokeWidth={1.75} className="of-spin" />
           Loading office desk…
         </div>
-      </div>
+      </main>
     );
   }
 
   if (loadState === "error" || !me) {
     return (
-      <div className="of-loading">
+      <main id="main" className="of-loading">
         <div className="of-card" style={{ width: "100%", maxWidth: 480, padding: 22 }}>
           <div className="of-mark" style={{ color: "var(--of-ink)" }}>
             <span className="of-mark-icon" aria-hidden>
@@ -302,7 +336,7 @@ export function OfficePortal() {
             </Link>
           </div>
         </div>
-      </div>
+      </main>
     );
   }
 
@@ -331,9 +365,25 @@ export function OfficePortal() {
     setAssigneeFilter("all");
   }
 
+  const showingQueue = !selectedCaseId && view === "queue";
+  // One polite region for loading and result-count updates, so screen reader users hear them without losing focus.
+  const liveMessage = detailLoading
+    ? "Loading case…"
+    : view === "guide" && resetNotice?.kind === "success"
+      ? resetNotice.text
+      : showingQueue && filtersActive
+        ? `${filtered.length} of ${cases.length} cases shown.`
+        : "";
+
   return (
     <div className="of-shell">
-      <aside className="of-sidebar">
+      <a href="#main" className="of-skip-link">
+        Skip to main content
+      </a>
+      <div className="of-sr-only" role="status">
+        {liveMessage}
+      </div>
+      <aside className="of-sidebar" aria-label="Office desk navigation and account">
         <div>
           <Link href="/office/dashboard" className="of-mark">
             <span className="of-mark-icon" aria-hidden>
@@ -349,9 +399,10 @@ export function OfficePortal() {
 
         <div className="of-office-card">
           <span className="of-logo-tile of-logo-sm" style={{ borderBottom: `3px solid ${brandColor}` }}>
+            {/* The provider name is written next to the logo, so the image is decorative here. */}
             <Image
               src={me.office.logo_path}
-              alt={`${me.office.provider_name} logo`}
+              alt=""
               width={64}
               height={30}
               unoptimized
@@ -374,7 +425,10 @@ export function OfficePortal() {
           >
             <Inbox aria-hidden size={16} strokeWidth={1.75} />
             Case queue
-            <span className="of-nav-count">{openCount}</span>
+            <span className="of-nav-count">
+              {openCount}
+              <span className="of-sr-only"> open</span>
+            </span>
           </button>
           <button
             type="button"
@@ -428,8 +482,10 @@ export function OfficePortal() {
       </aside>
 
       <div className="of-main">
-        <header className="of-topbar">
-          <h1 className="of-topbar-title">{topTitle}</h1>
+        <header className="of-topbar" aria-label="Current page">
+          <h1 className="of-topbar-title" ref={headingRef} tabIndex={-1}>
+            {topTitle}
+          </h1>
           <div className="of-topbar-meta">
             {demo && <span className="of-badge of-badge-waiting_customer">Demo data</span>}
             <span className="of-kicker">
@@ -438,10 +494,11 @@ export function OfficePortal() {
           </div>
         </header>
 
-        <main id="main" className="of-content">
+        <main id="main" className="of-content" tabIndex={-1}>
           {selectedCaseId ? (
             detailLoading ? (
-              <div className="of-loading" style={{ minHeight: 320 }} role="status">
+              // Announced through the shell's status region.
+              <div className="of-loading" style={{ minHeight: 320 }}>
                 <div className="of-loading-box">
                   <Loader2 aria-hidden size={16} strokeWidth={1.75} className="of-spin" />
                   Loading case…
@@ -454,7 +511,7 @@ export function OfficePortal() {
                   <span>{detailError}</span>
                 </div>
                 <div style={{ marginTop: 12, display: "flex", gap: 8, flexWrap: "wrap" }}>
-                  <button type="button" className="of-btn of-btn-secondary" onClick={closeCase}>
+                  <button type="button" className="of-btn of-btn-secondary" onClick={backToQueue}>
                     Back to case queue
                   </button>
                   <button type="button" className="of-btn of-btn-primary" onClick={() => void openCase(selectedCaseId)}>
@@ -468,7 +525,7 @@ export function OfficePortal() {
                 me={me}
                 detail={detail}
                 staff={staff}
-                onBack={closeCase}
+                onBack={backToQueue}
                 onUpdate={handleUpdate}
                 onAssign={handleAssign}
                 onMessage={handleMessage}
@@ -477,7 +534,7 @@ export function OfficePortal() {
               />
             ) : null
           ) : view === "new" ? (
-            <NewCaseForm onCreated={handleCreated} onCancel={() => setView("queue")} />
+            <NewCaseForm onCreated={handleCreated} onCancel={() => goTo("queue")} />
           ) : view === "guide" ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
               <div className="of-page-head">
@@ -489,10 +546,17 @@ export function OfficePortal() {
                 </div>
               </div>
 
-              {resetNotice && (
-                <div className="of-alert of-alert-info" role="status">
+              {resetNotice?.kind === "success" && (
+                // Announced through the shell's status region.
+                <div className="of-alert of-alert-info">
                   <Info aria-hidden size={16} strokeWidth={1.75} />
-                  <span>{resetNotice}</span>
+                  <span>{resetNotice.text}</span>
+                </div>
+              )}
+              {resetNotice?.kind === "error" && (
+                <div className="of-alert of-alert-danger" role="alert">
+                  <AlertTriangle aria-hidden size={16} strokeWidth={1.75} />
+                  <span>{resetNotice.text}</span>
                 </div>
               )}
 
@@ -559,6 +623,7 @@ export function OfficePortal() {
                       <li key={s.href} style={{ fontSize: 13, lineHeight: 1.5 }}>
                         <a href={s.href} target="_blank" rel="noopener noreferrer" className="of-link">
                           {s.label}
+                          <span className="of-sr-only"> (opens in a new tab)</span>
                           <ExternalLink
                             aria-hidden
                             size={12}
@@ -630,33 +695,43 @@ export function OfficePortal() {
                 ))}
               </div>
 
-              <div className="of-toolbar">
-                <div className="of-search">
-                  <Search aria-hidden size={16} strokeWidth={1.75} />
-                  <input
-                    type="search"
-                    className="of-input"
-                    placeholder="Search case ref, customer, phone or report"
-                    aria-label="Search cases"
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                  />
+              <div className="of-toolbar" role="search" aria-label="Filter cases">
+                <div className="of-field of-search-field">
+                  <label className="of-label" htmlFor="case-search">
+                    Search cases
+                  </label>
+                  <div className="of-search">
+                    <Search aria-hidden size={16} strokeWidth={1.75} />
+                    <input
+                      id="case-search"
+                      type="search"
+                      className="of-input"
+                      placeholder="Search case ref, customer, phone or report"
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                    />
+                  </div>
                 </div>
-                <div className="of-chips" role="group" aria-label="Filter by status">
-                  {(["all", ...OFFICE_CASE_STATUSES] as const).map((s) => (
-                    <button
-                      key={s}
-                      type="button"
-                      className="of-chip"
-                      aria-pressed={statusFilter === s}
-                      onClick={() => setStatusFilter(s)}
-                    >
-                      {s === "all" ? "All cases" : officeStatusLabels[s]}
-                    </button>
-                  ))}
+                <div className="of-field">
+                  <span className="of-label" id="status-filter-label">
+                    Status
+                  </span>
+                  <div className="of-chips" role="group" aria-labelledby="status-filter-label">
+                    {(["all", ...OFFICE_CASE_STATUSES] as const).map((s) => (
+                      <button
+                        key={s}
+                        type="button"
+                        className="of-chip"
+                        aria-pressed={statusFilter === s}
+                        onClick={() => setStatusFilter(s)}
+                      >
+                        {s === "all" ? "All cases" : officeStatusLabels[s]}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-                <div style={{ minWidth: 190 }}>
-                  <label className="of-label" htmlFor="assignee-filter" style={{ display: "block", marginBottom: 4 }}>
+                <div className="of-field" style={{ minWidth: 190, flex: "1 1 190px", maxWidth: 280 }}>
+                  <label className="of-label" htmlFor="assignee-filter">
                     Assignee
                   </label>
                   <select
@@ -678,8 +753,8 @@ export function OfficePortal() {
                 {filtersActive && (
                   <button
                     type="button"
-                    className="of-btn of-btn-ghost of-btn-sm"
-                    style={{ alignSelf: "flex-end", height: 42 }}
+                    className="of-btn of-btn-ghost"
+                    style={{ alignSelf: "flex-end" }}
                     onClick={clearFilters}
                   >
                     Clear filters
@@ -708,8 +783,12 @@ export function OfficePortal() {
                     )}
                   </div>
                 ) : (
-                  <div className="of-table-wrap">
+                  // Focusable scroll region so keyboard users can scroll the table sideways on narrow screens.
+                  <div className="of-table-wrap" role="region" aria-labelledby="case-table-caption" tabIndex={0}>
                     <table className="of-table">
+                      <caption id="case-table-caption" className="of-sr-only">
+                        Case queue, most recently updated first. {filtered.length} of {cases.length} cases shown.
+                      </caption>
                       <thead>
                         <tr>
                           <th scope="col">Case / customer</th>
@@ -726,9 +805,10 @@ export function OfficePortal() {
                       <tbody>
                         {filtered.map((c) => (
                           <tr key={c.id}>
-                            <td>
+                            <th scope="row">
                               <button
                                 type="button"
+                                id={`case-link-${c.id}`}
                                 className="of-link-btn of-mono"
                                 onClick={() => void openCase(c.id)}
                               >
@@ -736,7 +816,7 @@ export function OfficePortal() {
                               </button>
                               <div style={{ marginTop: 3, fontWeight: 500 }}>{c.customer_name}</div>
                               <div className="of-subtle of-mono">{c.customer_phone}</div>
-                            </td>
+                            </th>
                             <td>{incidentTypeLabels[c.incident_type]}</td>
                             <td>
                               <span className={cn("of-badge", `of-badge-${c.status}`)}>
@@ -759,6 +839,7 @@ export function OfficePortal() {
                                 onClick={() => void openCase(c.id)}
                               >
                                 Open
+                                <span className="of-sr-only"> case {c.case_ref}</span>
                                 <ArrowRight aria-hidden size={14} strokeWidth={1.75} />
                               </button>
                             </td>
@@ -793,33 +874,80 @@ function NewCaseForm({
   const [evidence, setEvidence] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** A validation error that belongs to one field: shown under it, linked with aria-describedby, and focused. */
+  const [fieldError, setFieldError] = useState<{ field: string; text: string } | null>(null);
+  const submitRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (fieldError) document.getElementById(fieldError.field)?.focus();
+  }, [fieldError]);
+
+  useEffect(() => {
+    // After a failed save the submit button was disabled; put focus back on it so the user can retry.
+    if (error && (document.activeElement === document.body || !document.activeElement)) submitRef.current?.focus();
+  }, [error]);
+
+  function invalidate(field: string, text: string) {
+    setFieldError({ field, text });
+  }
+
+  function clearFieldError(field: string) {
+    setFieldError((prev) => (prev?.field === field ? null : prev));
+  }
+
+  function errorProps(id: string, ...describedBy: string[]) {
+    const invalid = fieldError?.field === id;
+    const ids = [...describedBy, invalid ? `${id}-error` : ""].filter(Boolean).join(" ");
+    return { "aria-invalid": invalid || undefined, "aria-describedby": ids || undefined };
+  }
+
+  function fieldErrorText(id: string) {
+    if (fieldError?.field !== id) return null;
+    return (
+      <p id={`${id}-error`} className="of-field-error">
+        <AlertTriangle aria-hidden size={14} strokeWidth={1.75} />
+        <span>{fieldError.text}</span>
+      </p>
+    );
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (busy) return;
     setError(null);
+    setFieldError(null);
     const name = customerName.trim();
     const phone = customerPhone.trim();
     const email = customerEmail.trim().toLowerCase();
     const text = summary.trim();
     if (name.length < 2) {
-      setError("Enter the customer name.");
+      invalidate("new-name", "Enter the customer name.");
       return;
     }
     if (!/^[+\d][\d\s()-]{6,23}$/.test(phone)) {
-      setError("Enter a valid phone number.");
+      invalidate("new-phone", "Enter a valid phone number.");
       return;
     }
     if (email && (email.length > 200 || !/^\S+@\S+\.\S+$/.test(email))) {
-      setError("Enter a valid email address.");
+      invalidate("new-email", "Enter a valid email address.");
       return;
     }
     if (text.length < 5) {
-      setError("Add a short description of the report.");
+      invalidate("new-summary", "Add a short description of the report.");
       return;
     }
     if (detectSensitive([name, text, evidence, email].filter(Boolean).join("\n")).blocking) {
-      setError(SENSITIVE_BLOCK_MESSAGE);
+      // Point at the first field that holds the sensitive data; fall back to a form-level error.
+      const blocked = (
+        [
+          ["new-name", name],
+          ["new-summary", text],
+          ["new-evidence", evidence],
+          ["new-email", email],
+        ] as const
+      ).find(([, value]) => value && detectSensitive(value).blocking);
+      if (blocked) invalidate(blocked[0], SENSITIVE_BLOCK_MESSAGE);
+      else setError(SENSITIVE_BLOCK_MESSAGE);
       return;
     }
     const body: CreateOfficeCaseRequest = {
@@ -862,43 +990,60 @@ function NewCaseForm({
         </div>
       )}
 
-      <form onSubmit={submit} className="of-card" noValidate>
+      <form onSubmit={submit} className="of-card" noValidate aria-labelledby="new-case-heading">
         <div className="of-card-head">
-          <h3 className="of-section-title">Customer and report details</h3>
+          <h3 className="of-section-title" id="new-case-heading">
+            Customer and report details
+          </h3>
           <span className="of-badge">Starts as New</span>
         </div>
         <div className="of-card-body">
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12 }}>
+          <p className="of-subtle" style={{ margin: 0 }}>
+            Fields marked (required) must be filled in.
+          </p>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(220px, 100%), 1fr))", gap: 12 }}>
             <div className="of-field">
               <label className="of-label" htmlFor="new-name">
-                Customer name
+                Customer name <span className="of-req">(required)</span>
               </label>
               <input
                 id="new-name"
                 className="of-input"
                 value={customerName}
-                onChange={(e) => setCustomerName(e.target.value)}
+                onChange={(e) => {
+                  setCustomerName(e.target.value);
+                  clearFieldError("new-name");
+                }}
                 maxLength={120}
                 required
+                autoComplete="off"
                 disabled={busy}
                 placeholder="e.g. A. Bello (demo)"
+                {...errorProps("new-name")}
               />
+              {fieldErrorText("new-name")}
             </div>
             <div className="of-field">
               <label className="of-label" htmlFor="new-phone">
-                Phone number
+                Phone number <span className="of-req">(required)</span>
               </label>
               <input
                 id="new-phone"
                 className="of-input"
                 value={customerPhone}
-                onChange={(e) => setCustomerPhone(e.target.value)}
+                onChange={(e) => {
+                  setCustomerPhone(e.target.value);
+                  clearFieldError("new-phone");
+                }}
                 maxLength={24}
                 inputMode="tel"
                 required
+                autoComplete="off"
                 disabled={busy}
                 placeholder="e.g. 0803 000 0000"
+                {...errorProps("new-phone")}
               />
+              {fieldErrorText("new-phone")}
             </div>
             <div className="of-field">
               <label className="of-label" htmlFor="new-email">
@@ -909,11 +1054,17 @@ function NewCaseForm({
                 className="of-input"
                 type="email"
                 value={customerEmail}
-                onChange={(e) => setCustomerEmail(e.target.value)}
+                onChange={(e) => {
+                  setCustomerEmail(e.target.value);
+                  clearFieldError("new-email");
+                }}
                 maxLength={200}
+                autoComplete="off"
                 disabled={busy}
                 placeholder="customer@example.test"
+                {...errorProps("new-email")}
               />
+              {fieldErrorText("new-email")}
             </div>
             <div className="of-field">
               <label className="of-label" htmlFor="new-type">
@@ -955,18 +1106,26 @@ function NewCaseForm({
 
           <div className="of-field">
             <label className="of-label" htmlFor="new-summary">
-              What the customer reported
+              What the customer reported <span className="of-req">(required)</span>
             </label>
             <textarea
               id="new-summary"
               className="of-input of-textarea"
               value={summary}
-              onChange={(e) => setSummary(e.target.value)}
+              onChange={(e) => {
+                setSummary(e.target.value);
+                clearFieldError("new-summary");
+              }}
               maxLength={4000}
               required
               disabled={busy}
               placeholder="Short, factual description of the report. Do not include passwords, PINs, OTPs, BVN or raw NIN."
+              {...errorProps("new-summary", "new-summary-hint")}
             />
+            <p id="new-summary-hint" className="of-hint">
+              Do not include passwords, PINs, OTPs, BVN or raw NIN.
+            </p>
+            {fieldErrorText("new-summary")}
           </div>
 
           <div className="of-field">
@@ -977,11 +1136,17 @@ function NewCaseForm({
               id="new-evidence"
               className="of-input"
               value={evidence}
-              onChange={(e) => setEvidence(e.target.value)}
+              onChange={(e) => {
+                setEvidence(e.target.value);
+                clearFieldError("new-evidence");
+              }}
               maxLength={1000}
+              autoComplete="off"
               disabled={busy}
               placeholder="e.g. 2 items: chat screenshot, provider SMS"
+              {...errorProps("new-evidence")}
             />
+            {fieldErrorText("new-evidence")}
           </div>
 
           <div style={{ display: "flex", flexWrap: "wrap", gap: 10, justifyContent: "space-between", alignItems: "center" }}>
@@ -993,7 +1158,7 @@ function NewCaseForm({
               <button type="button" className="of-btn of-btn-secondary" onClick={onCancel} disabled={busy}>
                 Cancel
               </button>
-              <button type="submit" className="of-btn of-btn-primary" disabled={busy}>
+              <button type="submit" className="of-btn of-btn-primary" disabled={busy} ref={submitRef}>
                 <PlusCircle aria-hidden size={16} strokeWidth={1.75} />
                 {busy ? "Creating…" : "Create case"}
               </button>

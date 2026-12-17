@@ -2,6 +2,7 @@ import Link from "next/link";
 import {
   ArrowRight,
   Bot,
+  Building2,
   Check,
   FileSearch,
   ImageUp,
@@ -107,6 +108,14 @@ export default function Home() {
           </nav>
           <div className="flex items-center gap-2">
             <ThemeToggle />
+            <Link
+              href="/office/login"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-control px-2.5 text-sm text-text-muted transition-colors hover:bg-surface-2 hover:text-text"
+            >
+              <Building2 aria-hidden className="size-4" strokeWidth={1.75} />
+              <span className="sm:hidden">Staff</span>
+              <span className="hidden sm:inline">Office staff</span>
+            </Link>
             <Link href="/login" className={buttonClasses("secondary", "px-4")}>
               Sign in
             </Link>

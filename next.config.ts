@@ -35,6 +35,14 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+  // Email/password sign-in was replaced by Google; old password-reset links land on sign-in.
+  async redirects() {
+    return [
+      { source: "/forgot-password", destination: "/login", permanent: false },
+      { source: "/reset-password", destination: "/login", permanent: false },
+      { source: "/auth/confirm", destination: "/login", permanent: false },
+    ];
+  },
   async headers() {
     return [
       {

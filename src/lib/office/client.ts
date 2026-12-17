@@ -13,7 +13,9 @@ import type {
 } from "@/types/office";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/client";
-import { findOfficeById, getProvider } from "./catalog";
+import { getProvider, type ProviderId } from "./catalog";
+import { demoEmailDomain, isOnDomains } from "./domains";
+import { OFFICE_DEMO_CODE } from "./session";
 import * as demo from "./demo";
 import { OfficeApiError } from "./errors";
 
@@ -68,48 +70,79 @@ export async function getOfficeMe(): Promise<OfficeMe | null> {
   return req<OfficeMe>("GET", "/api/office/me");
 }
 
-export async function signInOffice(
-  providerId: string,
-  officeId: string,
-  email: string,
-  password: string,
-): Promise<OfficeMe> {
+async function signOutLocal(): Promise<void> {
+  try {
+    await createClient().auth.signOut({ scope: "local" });
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Step 1: email a 6-digit sign-in code to the staff member's company address (checked server-side). */
+export async function requestOfficeSignInCode(providerId: ProviderId, email: string): Promise<void> {
   const cleanEmail = email.trim().toLowerCase();
   if (!/^\S+@\S+\.\S+$/.test(cleanEmail)) {
-    throw new OfficeApiError("validation_error", "Enter a valid staff email address.", 400);
-  }
-  if (password.length < 6) {
-    throw new OfficeApiError("validation_error", "Password must be at least 6 characters.", 400);
+    throw new OfficeApiError("validation_error", "Enter your company email address.", 400);
   }
   if (demoMode()) {
+    if (!isOnDomains(cleanEmail, [demoEmailDomain(providerId)])) {
+      throw new OfficeApiError(
+        "validation_error",
+        `In demo mode, use a demo company address ending in @${demoEmailDomain(providerId)}.`,
+        400,
+      );
+    }
+    return;
+  }
+  await req<{ sent: true }>("POST", "/api/office/sign-in-code", { provider_id: providerId, email: cleanEmail });
+}
+
+/**
+ * Step 2: verify the emailed code (this signs the browser in), then confirm the account is active
+ * staff of the chosen network. Signs out again when it is not, so a shared office computer starts clean.
+ */
+export async function verifyOfficeSignInCode(
+  providerId: ProviderId,
+  officeId: string,
+  email: string,
+  code: string,
+): Promise<OfficeMe> {
+  const cleanEmail = email.trim().toLowerCase();
+  const token = code.replace(/\s+/g, "");
+  if (!/^\d{6}$/.test(token)) {
+    throw new OfficeApiError("validation_error", "Enter the 6-digit code from the email.", 400);
+  }
+  if (demoMode()) {
+    if (token !== OFFICE_DEMO_CODE) {
+      throw new OfficeApiError("validation_error", `That code is not right. In demo mode the code is ${OFFICE_DEMO_CODE}.`, 400);
+    }
     return demo.demoSignIn(providerId, officeId, cleanEmail);
   }
-  const selection = findOfficeById(officeId);
-  if (!selection || selection.provider.id !== providerId) {
-    throw new OfficeApiError("validation_error", "Choose a valid network office.", 400);
-  }
   const supabase = createClient();
-  const { error: authError } = await supabase.auth.signInWithPassword({ email: cleanEmail, password });
-  if (authError) {
-    throw new OfficeApiError("unauthorized", "We could not sign you in. Check your email and password.", 401);
+  const { error: otpError } = await supabase.auth.verifyOtp({ email: cleanEmail, token, type: "email" });
+  if (otpError) {
+    throw new OfficeApiError(
+      "unauthorized",
+      "That code is wrong or has expired. Check the latest email, or request a new code.",
+      401,
+    );
   }
   let me: OfficeMe;
   try {
     me = await req<OfficeMe>("GET", "/api/office/me");
   } catch (e) {
-    try {
-      await supabase.auth.signOut({ scope: "local" });
-    } catch {
-      /* ignore */
+    await signOutLocal();
+    if (e instanceof OfficeApiError && e.status === 403) {
+      throw new OfficeApiError(
+        "forbidden",
+        "This email is not set up for office desk access. Ask your office admin to add you.",
+        403,
+      );
     }
     throw e;
   }
   if (me.office.provider_id !== providerId) {
-    try {
-      await supabase.auth.signOut({ scope: "local" });
-    } catch {
-      /* ignore */
-    }
+    await signOutLocal();
     const name = getProvider(me.office.provider_id)?.name ?? me.office.provider_name;
     throw new OfficeApiError(
       "forbidden",

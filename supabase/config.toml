@@ -30,9 +30,7 @@ enabled = true
 # Local value. For production set the Vercel/production URL in the dashboard (Auth > URL Configuration).
 site_url = "http://localhost:3000"
 additional_redirect_urls = [
-  "http://localhost:3000/auth/confirm",
   "http://localhost:3000/auth/callback",
-  "http://127.0.0.1:3000/auth/confirm",
   "http://127.0.0.1:3000/auth/callback",
 ]
 jwt_expiry = 3600
@@ -40,28 +38,29 @@ enable_refresh_token_rotation = true
 refresh_token_reuse_interval = 10
 enable_signup = true
 enable_anonymous_sign_ins = false
-minimum_password_length = 10
 
+# Customers sign in with Google. Email is used only for SIM Office Desk staff sign-in codes:
+# no email sign-ups (staff accounts are created by an admin), no passwords, 6-digit codes valid 10 minutes.
 [auth.email]
-enable_signup = true
-double_confirm_changes = true
-enable_confirmations = true
-secure_password_change = true
-max_frequency = "60s"
+enable_signup = false
+enable_confirmations = false
 otp_length = 6
-otp_expiry = 3600
+otp_expiry = 600
+max_frequency = "60s"
 
-[auth.email.template.confirmation]
-subject = "Confirm your SIMSwap SOS account"
-content_path = "./supabase/templates/confirm-signup.html"
+# signInWithOtp for an existing user sends the "magic_link" template; ours shows the {{ .Token }} code.
+[auth.email.template.magic_link]
+subject = "Your SIM Office Desk sign-in code"
+content_path = "./supabase/templates/office-sign-in-code.html"
 
-[auth.email.template.recovery]
-subject = "Reset your SIMSwap SOS password"
-content_path = "./supabase/templates/reset-password.html"
-
-[auth.email.template.email_change]
-subject = "Confirm your new email for SIMSwap SOS"
-content_path = "./supabase/templates/change-email.html"
+# Google OAuth. Create the client in Google Cloud Console (OAuth client ID, type "Web application")
+# with the authorized redirect URI  https://<project-ref>.supabase.co/auth/v1/callback
+# (local: http://127.0.0.1:54321/auth/v1/callback). Put the values in supabase/.env, never in git.
+[auth.external.google]
+enabled = true
+client_id = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)"
+secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"
+skip_nonce_check = false
 
 [auth.rate_limit]
 email_sent = 4

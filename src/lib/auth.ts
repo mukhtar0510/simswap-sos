@@ -31,8 +31,9 @@ export function useAuth() {
       const { data } = await createClient().auth.getSession();
       const u = data.session?.user;
       if (!u) return null;
-      const dn = (u.user_metadata as { display_name?: string } | undefined)?.display_name;
-      return { email: u.email ?? null, displayName: dn ?? null, demo: false };
+      const meta = (u.user_metadata ?? {}) as { display_name?: string; full_name?: string; name?: string };
+      const dn = meta.display_name || meta.full_name || meta.name || null;
+      return { email: u.email ?? null, displayName: dn, demo: false };
     },
   });
 
@@ -53,8 +54,27 @@ export function useAuth() {
   return { session: q.data ?? null, isLoading: q.isLoading, signOut };
 }
 
-/** One-time messages that survive a redirect (e.g. after changing a password or deleting an account). */
-export type FlashKey = "password_updated" | "account_deleted" | "email_confirmed";
+/**
+ * Starts Google sign-in through Supabase. The browser leaves the site and comes back to
+ * /auth/callback, which exchanges the code for a session and redirects to `next`.
+ * Resolves only if the redirect could not start.
+ */
+export async function signInWithGoogle(next: string): Promise<{ error: string | null }> {
+  try {
+    const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`;
+    const { error } = await createClient().auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo, queryParams: { prompt: "select_account" } },
+    });
+    if (error) return { error: "Google sign-in could not start. Try again in a moment." };
+    return { error: null };
+  } catch {
+    return { error: "Google sign-in could not start. Check your connection and try again." };
+  }
+}
+
+/** One-time messages that survive a redirect (e.g. after deleting an account). */
+export type FlashKey = "account_deleted";
 const FLASH_KEY = "sos.flash";
 
 export function setFlash(key: FlashKey) {
@@ -69,7 +89,7 @@ export function takeFlash(): FlashKey | null {
   try {
     const v = window.sessionStorage.getItem(FLASH_KEY);
     if (v) window.sessionStorage.removeItem(FLASH_KEY);
-    return v === "password_updated" || v === "account_deleted" || v === "email_confirmed" ? v : null;
+    return v === "account_deleted" ? v : null;
   } catch {
     return null;
   }
