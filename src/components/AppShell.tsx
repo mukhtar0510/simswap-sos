@@ -118,7 +118,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 className={cn(
                   "group flex min-h-11 items-center gap-2.5 rounded-control px-3 text-sm transition-[background-color,color,box-shadow,transform] duration-200 ease-out",
                   isActive(href)
-                    ? "bg-bg font-medium text-accent-strong shadow-[inset_3px_0_0_var(--accent),0_1px_2px_rgb(14_22_38/0.06),0_8px_18px_-14px_rgb(12_125_70/0.6)]"
+                    ? "bg-bg font-medium text-accent-strong shadow-[inset_3px_0_0_var(--accent)]"
                     : "text-text-muted hover:translate-x-0.5 hover:bg-bg/60 hover:text-text",
                 )}
               >
@@ -155,7 +155,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </header>
         <FlashNotice />
         {session?.demo && (
-          <p className="border-b border-warning-border bg-warning-soft/90 px-4 py-2 text-center text-sm text-warning backdrop-blur">
+          <p className="border-b border-warning-border bg-warning-soft px-4 py-2 text-center text-sm text-warning">
             Demo mode: all data is fictional and stored only in this browser.
           </p>
         )}
@@ -181,7 +181,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 active ? "font-medium text-accent-strong" : "text-text-muted",
               )}
             >
-              {active && <span aria-hidden className="absolute inset-x-5 top-0 h-0.5 rounded-full bg-accent shadow-[0_0_10px_rgb(12_125_70/0.6)]" />}
+              {active && <span aria-hidden className="absolute inset-x-5 top-0 h-0.5 rounded-full bg-accent" />}
               <Icon aria-hidden className="size-5" strokeWidth={1.75} />
               {label}
             </Link>

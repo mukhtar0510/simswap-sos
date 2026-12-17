@@ -23,7 +23,7 @@ export function BrandMark({ className }: { className?: string }) {
 
 export function Brand({ href = "/", className }: { href?: string; className?: string }) {
   return (
-    <Link href={href} className={cn("inline-flex min-h-11 items-center gap-2 rounded-control font-semibold text-text", className)}>
+    <Link href={href} className={cn("inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-control font-semibold text-text", className)}>
       <BrandMark />
       <span>
         SIMSwap <span className="font-mono text-accent-strong">SOS</span>

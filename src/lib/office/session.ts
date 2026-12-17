@@ -30,6 +30,9 @@ export function demoSupervisorEmail(providerId: OfficeProviderId): string {
 
 export function demoRoleFromEmail(email: string): OfficeRole {
   const e = email.toLowerCase();
+  // The demo team's own addresses (see demoSupervisorEmail) map to their roles.
+  if (e.startsWith("tunde.bakare@")) return "supervisor";
+  if (e.startsWith("ifeoma.nwosu@")) return "office_admin";
   if (/office[._-]?admin|admin/.test(e)) return "office_admin";
   if (/supervisor|manager/.test(e)) return "supervisor";
   return "agent";
@@ -98,5 +101,32 @@ export function clearDemoSession(): void {
     window.localStorage.removeItem(KEY);
   } catch {
     /* ignore */
+  }
+}
+
+/**
+ * The office demo can be opened on purpose from /office/demo, even when Supabase is configured.
+ * The flag lives in sessionStorage, so it ends with the tab. While it is set, every office call
+ * goes to the browser-only demo backend and nothing reaches the server.
+ */
+const DEMO_FLAG_KEY = "sos.office.demo.active";
+let memoryDemoFlag = false;
+
+export function isOfficeDemoFlagSet(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.sessionStorage.getItem(DEMO_FLAG_KEY) === "1" || memoryDemoFlag;
+  } catch {
+    return memoryDemoFlag;
+  }
+}
+
+export function setOfficeDemoFlag(on: boolean): void {
+  memoryDemoFlag = on;
+  try {
+    if (on) window.sessionStorage.setItem(DEMO_FLAG_KEY, "1");
+    else window.sessionStorage.removeItem(DEMO_FLAG_KEY);
+  } catch {
+    /* storage blocked: the in-memory flag lasts for this visit */
   }
 }

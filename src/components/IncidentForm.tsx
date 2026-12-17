@@ -80,9 +80,9 @@ function RadioCard({
   return (
     <label
       className={cn(
-        "flex min-h-11 cursor-pointer items-start gap-3 rounded-card border p-3.5 transition-[border-color,background-color,transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent",
+        "flex min-h-11 cursor-pointer items-start gap-3 rounded-card border p-3.5 transition-[border-color,background-color] duration-150 ease-out hover:border-border-strong has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent",
         checked
-          ? "border-accent bg-accent-soft shadow-[0_0_0_1px_var(--accent),0_8px_20px_-14px_rgb(12_125_70/0.55)]"
+          ? "border-accent bg-accent-soft shadow-[0_0_0_1px_var(--accent)]"
           : "border-border bg-bg/75 hover:border-control-border hover:shadow-card",
       )}
     >
@@ -150,7 +150,6 @@ export function IncidentForm() {
     return (
       <div className="flex flex-col gap-5">
         <div className="glass relative overflow-hidden rounded-sheet p-5">
-          <div aria-hidden className="pointer-events-none absolute -right-16 -top-20 size-52 rounded-full bg-accent/15 blur-3xl" />
           <p className="relative font-mono text-sm text-text-subtle">CASE FILE</p>
           <p className="relative mt-1 font-mono text-xl font-medium text-text">{caseId(created.id)}</p>
           <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -185,7 +184,7 @@ export function IncidentForm() {
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-6">
       <div>
         <p className="glass inline-flex items-center gap-2 rounded-full px-3 py-1 font-mono text-xs text-text-muted" aria-live="polite">
-          <span className="pulse-dot inline-block size-1.5 rounded-full bg-accent" aria-hidden />
+          <span className="inline-block size-1.5 rounded-full bg-accent" aria-hidden />
           Step {step + 1} of {STEPS.length}
         </p>
         <div className="mt-2 flex gap-1.5" aria-hidden>
@@ -194,7 +193,7 @@ export function IncidentForm() {
               key={s.title}
               className={cn(
                 "h-1.5 flex-1 rounded-control transition-colors duration-300",
-                i <= step ? "bg-accent shadow-[0_0_8px_rgb(12_125_70/0.35)]" : "bg-surface-2",
+                i <= step ? "bg-accent" : "bg-surface-2",
               )}
             />
           ))}

@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Sans, IBM_Plex_Mono } from "next/font/google";
-import { AmbientBackground } from "@/components/AmbientBackground";
 import "./globals.css";
 
 const plexSans = IBM_Plex_Sans({
@@ -45,7 +44,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         />
       </head>
       <body className="min-h-full bg-bg text-text">
-        <AmbientBackground />
         <div className="relative z-10 flex min-h-screen flex-col">{children}</div>
       </body>
     </html>

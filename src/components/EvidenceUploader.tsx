@@ -293,7 +293,7 @@ export function EvidenceUploader({ incidentId, evidence }: { incidentId: string;
           />
           <label
             htmlFor="evidence-file"
-            className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-control border border-border-strong bg-bg px-4 text-sm font-medium text-text shadow-[0_1px_2px_rgb(14_22_38/0.06)] transition-[border-color,background-color,transform] duration-200 ease-out hover:-translate-y-0.5 hover:border-accent hover:bg-accent-soft has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent"
+            className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-control border border-border-strong bg-bg px-4 text-sm font-medium text-text shadow-[0_1px_2px_rgb(14_22_38/0.06)] transition-[border-color,background-color] duration-150 ease-out hover:border-accent hover:bg-accent-soft has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent"
           >
             <Upload aria-hidden className="size-4" strokeWidth={1.75} />
             Choose files

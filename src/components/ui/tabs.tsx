@@ -56,7 +56,7 @@ export function Tabs({
             className={cn(
               "flex min-h-11 shrink-0 items-center gap-2 rounded-control px-3 text-sm font-medium transition-[background-color,color,box-shadow] duration-200 ease-out",
               active
-                ? "bg-bg text-text shadow-[0_1px_2px_rgb(14_22_38/0.08),0_0_0_1px_rgb(12_125_70/0.22),0_6px_16px_-10px_rgb(12_125_70/0.55)]"
+                ? "bg-bg text-text shadow-[0_0_0_1px_var(--border-strong)]"
                 : "text-text-muted hover:bg-bg/60 hover:text-text",
             )}
           >

@@ -15,7 +15,7 @@ npm run dev
 ```
 With no Supabase variables the app runs in **demo mode**: fictional data stored in your browser, no backend needed. Fill in `.env.local` to use real accounts and data.
 
-The separate **telecom office staff portal** is at `/office/login` (desk at `/office/dashboard`); staff access needs an `office_staff` row — see `HANDOFF.md` section 2a. Staff sign in with a 6-digit code emailed to their company address. In demo mode the address and code are prefilled and no email is sent.
+The separate **telecom office staff portal** is at `/office/login` (desk at `/office/dashboard`); staff access needs an `office_staff` row — see `HANDOFF.md` section 2a. Staff sign in with a 6-digit code emailed to their company address. In demo mode the address and code are prefilled and no email is sent. Anyone can try the desk on fictional data at `/office/demo`, including on the live site.
 
 Checks: `npm run lint`, `npx tsc --noEmit`, `npm run build`, `node --experimental-strip-types scripts/selfcheck.mjs`.
 

@@ -3,10 +3,8 @@ import {
   ArrowRight,
   Bot,
   Building2,
-  Check,
   FileSearch,
   ImageUp,
-  ListChecks,
   LockKeyhole,
   MessageSquareText,
   Paperclip,
@@ -71,8 +69,8 @@ export default function Home() {
 
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="sticky top-0 z-30 px-4 pt-3 sm:px-6">
-        <div className="site-header glass-strong mx-auto flex w-full max-w-6xl items-center justify-between gap-3 rounded-sheet border-border px-4 py-2 shadow-menu">
+      <header className="site-header sticky top-0 z-30 border-b border-border">
+        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-2 px-4 py-2 sm:px-6">
           <Brand />
           <nav aria-label="Page sections" className="hidden items-center gap-0.5 lg:flex">
             <Link
@@ -106,14 +104,14 @@ export default function Home() {
               FAQ
             </Link>
           </nav>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1 sm:gap-2">
             <ThemeToggle />
             <Link
               href="/office/login"
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-control px-2.5 text-sm text-text-muted transition-colors hover:bg-surface-2 hover:text-text"
+              aria-label="Office staff sign in"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-control px-2 text-sm text-text-muted transition-colors hover:bg-surface-2 hover:text-text"
             >
               <Building2 aria-hidden className="size-4" strokeWidth={1.75} />
-              <span className="sm:hidden">Staff</span>
               <span className="hidden sm:inline">Office staff</span>
             </Link>
             <Link href="/login" className={buttonClasses("secondary", "px-4")}>
@@ -125,16 +123,16 @@ export default function Home() {
 
       <FlashNotice />
       <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 pb-16 sm:px-6">
-        <section className="grid items-center gap-10 py-12 md:grid-cols-[1.15fr_1fr] md:py-20">
+        <section className="grid items-center gap-8 py-8 sm:py-12 md:grid-cols-[1.15fr_1fr] md:gap-10 md:py-20">
           <div className="flex animate-rise flex-col items-start gap-5">
             <Badge
               variant="outline"
               className="gap-2 rounded-full border-accent-border bg-accent-soft px-3 py-1.5 font-mono text-xs text-accent-strong"
             >
-              <span className="pulse-dot inline-block size-1.5 rounded-full bg-accent" aria-hidden />
+              <span className="inline-block size-1.5 rounded-full bg-accent" aria-hidden />
               For people in Nigeria
             </Badge>
-            <h1 className="max-w-2xl text-balance text-2xl font-semibold leading-[1.1] tracking-tight text-text sm:text-[2.75rem]">
+            <h1 className="max-w-2xl text-balance text-[1.875rem] font-semibold leading-[1.12] tracking-tight text-text sm:text-[2.75rem]">
               If your SIM may have been replaced,{" "}
               <span className="text-accent-strong">keep your response in one place.</span>
             </h1>
@@ -143,9 +141,9 @@ export default function Home() {
               let AI read them for you, check every detail, follow a short checklist, and prepare complaints that you
               send yourself through the official channel.
             </p>
-            <div className="flex flex-col items-start gap-3">
-              <div className="flex flex-wrap items-center gap-3">
-                <Link href="/signup" className={buttonClasses("primary", "px-5 shadow-glow")}>
+            <div className="flex w-full flex-col items-start gap-3">
+              <div className="grid w-full grid-cols-1 gap-3 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
+                <Link href="/signup" className={buttonClasses("primary", "px-5")}>
                   Create a free account
                   <ArrowRight aria-hidden className="size-4" strokeWidth={1.75} />
                 </Link>
@@ -169,7 +167,7 @@ export default function Home() {
             </div>
           </div>
 
-          <div className="animate-rise [animation-delay:120ms]">
+          <div>
             <HeroVisual />
           </div>
         </section>
@@ -314,11 +312,7 @@ export default function Home() {
 
         <section id="safety" aria-labelledby="limits" className="grid scroll-mt-28 gap-4 py-12 md:grid-cols-[1.05fr_1fr]">
           <div className="glass-ink relative overflow-hidden rounded-sheet p-6 sm:p-7">
-            <div
-              aria-hidden
-              className="pointer-events-none absolute -right-16 -top-16 size-56 rounded-full bg-accent/25 blur-3xl"
-            />
-            <p className="font-mono text-xs uppercase tracking-[0.14em] text-white/70">Honest by design</p>
+            <p className="font-mono text-xs uppercase tracking-[0.14em] text-white/70">Limits</p>
             <h2 id="limits" className="mt-2 text-xl font-semibold tracking-tight text-white">
               What it does not do
             </h2>
@@ -411,21 +405,20 @@ export default function Home() {
             </Alert>
 
             <div className="glass-ink relative flex flex-1 flex-col justify-between gap-6 overflow-hidden rounded-sheet p-6 sm:p-7">
-              <div aria-hidden className="pointer-events-none absolute -bottom-20 -left-10 size-56 rounded-full bg-accent/25 blur-3xl" />
               <div className="relative">
                 <p className="font-mono text-xs uppercase tracking-[0.14em] text-white/70">Start now</p>
                 <h2 className="mt-2 text-xl font-semibold tracking-tight text-white">
-                  A clear next step when you need it most.
+                  Start a record in a few minutes.
                 </h2>
                 <p className="mt-2 text-sm leading-6 text-white/85">
-                  Write down what happened. Keep what matters. Move through the checklist at your own pace, through the
-                  official channels.
+                  Write down what happened and add your screenshots. Add more later, and work through the checklist at
+                  your own pace.
                 </p>
               </div>
               <div className="relative flex flex-wrap items-center gap-3">
                 <Link
                   href={demo ? "/login" : "/signup"}
-                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-control border border-white/25 bg-bg px-4 text-sm font-medium text-primary shadow-[0_10px_24px_-12px_rgb(0_0_0/0.6)] transition-[transform,background-color] duration-200 ease-out hover:-translate-y-0.5 hover:bg-surface-2"
+                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-control border border-white/25 bg-bg px-4 text-sm font-medium text-primary transition-colors duration-150 ease-out hover:bg-surface-2"
                 >
                   {demo ? "Open the demo" : "Create a free account"}
                   <ArrowRight aria-hidden className="size-4" strokeWidth={1.75} />
@@ -441,21 +434,34 @@ export default function Home() {
           </div>
         </section>
 
-        <section aria-labelledby="limits-check" className="surface-card flex flex-col gap-4 rounded-sheet p-6 sm:flex-row sm:items-center sm:justify-between sm:p-7">
-          <div className="max-w-2xl">
-            <h2 id="limits-check" className="text-lg font-semibold tracking-tight text-text">
-              Clear about what it can and cannot do
-            </h2>
-            <p className="mt-1 text-sm leading-6 text-text-muted">
-              SIMSwap SOS does not detect or reverse a SIM swap, and it does not promise recovery. It helps you keep
-              records, check AI output and act through official channels.
-            </p>
+        <section
+          id="offices"
+          aria-labelledby="offices-heading"
+          className="surface-card flex scroll-mt-28 flex-col gap-5 rounded-sheet p-6 sm:p-7 md:flex-row md:items-center md:justify-between"
+        >
+          <div className="flex max-w-2xl gap-4">
+            <span className="hidden size-10 shrink-0 items-center justify-center rounded-card bg-surface-2 text-text sm:flex">
+              <Building2 aria-hidden className="size-5" strokeWidth={1.75} />
+            </span>
+            <div>
+              <p className="font-mono text-xs uppercase tracking-[0.14em] text-accent-strong">For network offices</p>
+              <h2 id="offices-heading" className="mt-1 text-lg font-semibold tracking-tight text-text">
+                SIM office staff get a separate case desk
+              </h2>
+              <p className="mt-1 text-sm leading-6 text-text-muted">
+                Staff at MTN, Airtel, Glo and 9mobile offices sign in with their company email to log reports, assign
+                cases, record identity checks and keep an audit trail. Try it with fictional cases first. The demo runs
+                in your browser and sends nothing.
+              </p>
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Check aria-hidden className="size-4 text-accent-strong" strokeWidth={1.75} />
-            <Link href="/faq" className={buttonClasses("secondary", "px-4")}>
-              <ListChecks aria-hidden className="size-4" strokeWidth={1.75} />
-              Read the FAQ
+          <div className="flex flex-col gap-2 sm:flex-row md:shrink-0">
+            <Link href="/office/demo" className={buttonClasses("primary", "px-4")}>
+              Try the office demo
+              <ArrowRight aria-hidden className="size-4" strokeWidth={1.75} />
+            </Link>
+            <Link href="/office/login" className={buttonClasses("secondary", "px-4")}>
+              Staff sign in
             </Link>
           </div>
         </section>

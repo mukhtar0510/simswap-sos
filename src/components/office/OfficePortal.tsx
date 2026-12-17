@@ -46,6 +46,8 @@ import {
   listOfficeCases,
   listOfficeStaff,
   recordOfficeVerification,
+  isOfficeDemo,
+  isOfficeDemoTab,
   resetOfficeDemo,
   signOutOffice,
   updateOfficeCase,
@@ -54,7 +56,6 @@ import { OfficeApiError } from "@/lib/office/errors";
 import { officePriorityLabels, officeRoleLabels, officeStatusLabels } from "@/lib/office/rules";
 import { incidentTypeLabels } from "@/lib/labels";
 import { SENSITIVE_BLOCK_MESSAGE, detectSensitive } from "@/lib/validation/sensitive";
-import { isDemoMode } from "@/lib/supabase/config";
 import { cn, formatDateTime } from "@/lib/utils";
 import { OfficeCaseWorkspace } from "./OfficeCaseWorkspace";
 
@@ -95,9 +96,14 @@ function mergeCase(cases: OfficeCase[], updated: OfficeCase): OfficeCase[] {
   return [...next].sort((a, b) => b.updated_at.localeCompare(a.updated_at));
 }
 
-export function OfficePortal() {
+/**
+ * The case desk. `demoDesk` is the /office/demo/desk copy, which always runs on fictional
+ * browser-only data and is reachable without a staff session.
+ */
+export function OfficePortal({ demoDesk = false }: { demoDesk?: boolean }) {
   const router = useRouter();
-  const demo = isDemoMode();
+  const [demo, setDemo] = useState(false);
+  const exitPath = demoDesk ? "/office/demo" : "/office/login";
   const [loadState, setLoadState] = useState<LoadState>("loading");
   const [fatalError, setFatalError] = useState<string | null>(null);
   const [me, setMe] = useState<OfficeMe | null>(null);
@@ -143,13 +149,23 @@ export function OfficePortal() {
   useEffect(() => {
     let active = true;
     async function boot() {
+      // Keep the demo desk and the real desk apart: each route only shows its own data.
+      if (demoDesk && !isOfficeDemo()) {
+        router.replace("/office/demo");
+        return;
+      }
+      if (!demoDesk && isOfficeDemoTab()) {
+        router.replace("/office/demo/desk");
+        return;
+      }
       try {
         const meData = await getOfficeMe();
         if (!active) return;
         if (!meData) {
-          router.replace("/office/login");
+          router.replace(exitPath);
           return;
         }
+        setDemo(isOfficeDemo());
         const [casesData, staffData] = await Promise.all([listOfficeCases(), listOfficeStaff()]);
         if (!active) return;
         setMe(meData);
@@ -159,7 +175,7 @@ export function OfficePortal() {
       } catch (err) {
         if (!active) return;
         if (err instanceof OfficeApiError && err.status === 401) {
-          router.replace("/office/login");
+          router.replace(exitPath);
           return;
         }
         setFatalError(
@@ -174,7 +190,7 @@ export function OfficePortal() {
     return () => {
       active = false;
     };
-  }, [router]);
+  }, [router, demoDesk, exitPath]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -280,7 +296,7 @@ export function OfficePortal() {
     if (signingOut) return;
     setSigningOut(true);
     await signOutOffice();
-    router.replace("/office/login");
+    router.replace(exitPath);
   }
 
   async function handleResetDemo() {
@@ -385,7 +401,7 @@ export function OfficePortal() {
       </div>
       <aside className="of-sidebar" aria-label="Office desk navigation and account">
         <div>
-          <Link href="/office/dashboard" className="of-mark">
+          <Link href={demoDesk ? "/office/demo/desk" : "/office/dashboard"} className="of-mark">
             <span className="of-mark-icon" aria-hidden>
               OD
             </span>
@@ -467,12 +483,12 @@ export function OfficePortal() {
                 color: "var(--of-navy-text)",
               }}
             >
-              Demo mode
+              Demo desk
             </span>
           )}
           <button type="button" className="of-btn of-btn-ghost of-btn-sm" onClick={() => void signOut()} disabled={signingOut}>
             <LogOut aria-hidden size={15} strokeWidth={1.75} />
-            {signingOut ? "Signing out…" : "Sign out"}
+            {signingOut ? (demo ? "Leaving…" : "Signing out…") : demo ? "Leave demo" : "Sign out"}
           </button>
           <Link href="/" className="of-sidebar-link">
             Customer site
@@ -674,8 +690,8 @@ export function OfficePortal() {
                 <div className="of-alert of-alert-warning">
                   <Info aria-hidden size={16} strokeWidth={1.75} />
                   <span>
-                    Demo mode: fictional cases are stored in this browser. Real staff sign-in, office-scoped data and
-                    the office backend need Supabase environment variables.
+                    Demo desk: these cases and people are fictional and are stored in this browser only. Nothing you do
+                    here reaches a customer or a network.
                   </span>
                 </div>
               )}
@@ -817,22 +833,22 @@ export function OfficePortal() {
                               <div style={{ marginTop: 3, fontWeight: 500 }}>{c.customer_name}</div>
                               <div className="of-subtle of-mono">{c.customer_phone}</div>
                             </th>
-                            <td>{incidentTypeLabels[c.incident_type]}</td>
-                            <td>
+                            <td data-label="Type">{incidentTypeLabels[c.incident_type]}</td>
+                            <td data-label="Status">
                               <span className={cn("of-badge", `of-badge-${c.status}`)}>
                                 {officeStatusLabels[c.status]}
                               </span>
                             </td>
-                            <td>
+                            <td data-label="Priority">
                               <span className={cn("of-badge", `of-badge-${c.priority}`)}>
                                 {officePriorityLabels[c.priority]}
                               </span>
                             </td>
-                            <td>{c.assignee_name ?? <span className="of-subtle">Unassigned</span>}</td>
-                            <td>
+                            <td data-label="Assignee">{c.assignee_name ?? <span className="of-subtle">Unassigned</span>}</td>
+                            <td data-label="Updated">
                               <span className="of-subtle">{formatDateTime(c.updated_at)}</span>
                             </td>
-                            <td style={{ textAlign: "right" }}>
+                            <td className="of-table-action">
                               <button
                                 type="button"
                                 className="of-btn of-btn-secondary of-btn-sm"

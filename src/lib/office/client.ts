@@ -7,6 +7,7 @@ import type {
   OfficeCase,
   OfficeCaseDetail,
   OfficeMe,
+  OfficeRole,
   OfficeStaffMember,
   RecordOfficeVerificationRequest,
   UpdateOfficeCaseRequest,
@@ -15,12 +16,52 @@ import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createClient } from "@/lib/supabase/client";
 import { getProvider, type ProviderId } from "./catalog";
 import { demoEmailDomain, isOnDomains } from "./domains";
-import { OFFICE_DEMO_CODE } from "./session";
+import {
+  OFFICE_DEMO_CODE,
+  demoAgentEmail,
+  demoSupervisorEmail,
+  isOfficeDemoFlagSet,
+  setOfficeDemoFlag,
+} from "./session";
 import * as demo from "./demo";
 import { OfficeApiError } from "./errors";
 
-function demoMode(): boolean {
+function envDemoMode(): boolean {
   return process.env.NEXT_PUBLIC_DEMO_MODE === "true" || !isSupabaseConfigured();
+}
+
+function demoMode(): boolean {
+  return envDemoMode() || isOfficeDemoFlagSet();
+}
+
+/** True when the office portal is running on fictional browser-only data. Browser only. */
+export function isOfficeDemo(): boolean {
+  return demoMode();
+}
+
+/** True when this tab opened the demo desk from /office/demo (not the no-backend demo mode). */
+export function isOfficeDemoTab(): boolean {
+  return !envDemoMode() && isOfficeDemoFlagSet();
+}
+
+/** Ends a demo opened from /office/demo so the staff sign-in page uses real sign-in again. */
+export function leaveOfficeDemo(): void {
+  if (!isOfficeDemoFlagSet()) return;
+  demo.demoSignOut();
+  setOfficeDemoFlag(false);
+}
+
+/**
+ * Opens the demo desk for a network as an agent or a supervisor, on fictional data in this
+ * browser. Works whether or not Supabase is configured; nothing is sent to the server.
+ */
+export function startOfficeDemo(providerId: ProviderId, role: Extract<OfficeRole, "agent" | "supervisor">): OfficeMe {
+  const provider = getProvider(providerId);
+  const branch = provider?.branches[0];
+  if (!provider || !branch) throw new OfficeApiError("validation_error", "Choose a network for the demo.", 400);
+  setOfficeDemoFlag(true);
+  const email = role === "supervisor" ? demoSupervisorEmail(provider.id) : demoAgentEmail(provider.id);
+  return demo.demoSignIn(provider.id, branch.id, email);
 }
 
 async function requestClean<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -156,6 +197,7 @@ export async function verifyOfficeSignInCode(
 export async function signOutOffice(): Promise<void> {
   if (demoMode()) {
     demo.demoSignOut();
+    setOfficeDemoFlag(false);
     return;
   }
   try {

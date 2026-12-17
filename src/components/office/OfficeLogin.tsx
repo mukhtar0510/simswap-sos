@@ -17,7 +17,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { OFFICE_PROVIDERS, type OfficeProvider, type ProviderId } from "@/lib/office/catalog";
-import { getOfficeMe, requestOfficeSignInCode, verifyOfficeSignInCode } from "@/lib/office/client";
+import { getOfficeMe, leaveOfficeDemo, requestOfficeSignInCode, verifyOfficeSignInCode } from "@/lib/office/client";
 import { COMPANY_EMAIL_DOMAINS, demoEmailDomain, domainHint } from "@/lib/office/domains";
 import { OfficeApiError } from "@/lib/office/errors";
 import { OFFICE_DEMO_CODE, demoAgentEmail } from "@/lib/office/session";
@@ -71,6 +71,8 @@ export function OfficeLogin() {
   // Already signed in? Go straight to the case desk.
   useEffect(() => {
     let active = true;
+    // Coming back from the demo desk: drop the demo session so this page signs in for real.
+    leaveOfficeDemo();
     getOfficeMe()
       .then((me) => {
         if (active && me) router.replace("/office/dashboard");
@@ -490,6 +492,14 @@ export function OfficeLogin() {
               </form>
             )}
           </div>
+
+          <Link href="/office/demo" className="of-demo-link">
+            <span>
+              <strong>Try the demo desk</strong>
+              <span className="of-subtle">Fictional cases in this browser. No sign-in, nothing is sent.</span>
+            </span>
+            <ArrowRight aria-hidden size={16} strokeWidth={1.75} />
+          </Link>
 
           <p style={{ margin: "16px 0 0", textAlign: "center", fontSize: 13, color: "var(--of-muted)" }}>
             Not telecom staff?{" "}

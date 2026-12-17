@@ -62,7 +62,7 @@ export function IncidentTimeline({
               const src = ev.source_evidence_id ? evidence.find((x) => x.id === ev.source_evidence_id) : null;
               return (
                 <li key={ev.id} className="relative">
-                  <span aria-hidden className="absolute -left-[31px] top-1.5 size-3 rounded-full border-2 border-accent bg-bg shadow-[0_0_0_3px_rgb(12_125_70/0.12)]" />
+                  <span aria-hidden className="absolute -left-[31px] top-1.5 size-3 rounded-full border-2 border-accent bg-bg" />
                   <p className="font-mono text-xs text-text-muted">
                     {ev.event_at ? formatDateTime(ev.event_at) : `Time not given (added ${formatDateTime(ev.created_at)})`}
                   </p>

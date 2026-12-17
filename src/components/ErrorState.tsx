@@ -20,7 +20,7 @@ export function ErrorState({
     <div
       role="alert"
       className={cn(
-        "flex flex-col items-start gap-3 rounded-card border border-danger-border bg-danger-soft/90 p-4 shadow-[inset_0_1px_0_rgb(255_255_255/0.6)]",
+        "flex flex-col items-start gap-3 rounded-card border border-danger-border bg-danger-soft p-4",
         className,
       )}
     >

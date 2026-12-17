@@ -38,7 +38,7 @@ export function Dialog({
         if (e.target === ref.current) onClose();
       }}
       className={cn(
-        "glass-strong m-auto w-[calc(100%-2rem)] rounded-sheet border border-glass-border p-0 text-text shadow-dialog backdrop:bg-overlay backdrop:backdrop-blur-[2px]",
+        "glass-strong m-auto w-[calc(100%-2rem)] rounded-sheet border border-glass-border p-0 text-text shadow-dialog backdrop:bg-overlay",
         className ?? "max-w-md",
       )}
     >

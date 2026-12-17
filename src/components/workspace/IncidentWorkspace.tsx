@@ -66,7 +66,6 @@ export function IncidentWorkspace({ incidentId }: { incidentId: string }) {
       </Link>
 
       <header className="glass relative animate-rise overflow-hidden rounded-sheet p-5 sm:p-6">
-        <div aria-hidden className="pointer-events-none absolute -right-16 -top-20 size-52 rounded-full bg-accent/15 blur-3xl" />
         <div className="relative flex flex-wrap items-start justify-between gap-3">
           <div>
             <p className="font-mono text-xs uppercase tracking-[0.14em] text-accent-strong">Case file</p>

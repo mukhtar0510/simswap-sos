@@ -62,7 +62,6 @@ function FocusCase({ item }: { item: IncidentListItem }) {
 
         <TiltCard max={5} className="md:col-span-2">
           <Card as="section" aria-label="Next recommended action" className="relative flex h-full flex-col gap-3 overflow-hidden">
-            <div aria-hidden className="pointer-events-none absolute -right-24 -top-24 size-56 rounded-full bg-accent/10 blur-3xl" />
             <h3 className="text-sm font-medium text-text-muted">Next recommended action</h3>
             {isLoading ? (
               <p className="text-sm text-text-muted">Loading…</p>
@@ -168,7 +167,6 @@ export default function DashboardPage() {
   return (
     <div className="flex flex-col gap-8">
       <div className="glass relative flex animate-rise flex-wrap items-center justify-between gap-4 overflow-hidden rounded-sheet p-5 sm:p-6">
-        <div aria-hidden className="pointer-events-none absolute -right-16 -top-20 size-52 rounded-full bg-accent/15 blur-3xl" />
         <div className="relative">
           <p className="font-mono text-xs uppercase tracking-[0.14em] text-accent-strong">Your workspace</p>
           <h1 className="mt-1.5 text-xl font-semibold tracking-tight text-text sm:text-2xl">Dashboard</h1>

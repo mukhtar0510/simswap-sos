@@ -97,6 +97,8 @@ Office ids are in `public.telecom_offices` (e.g. `mtn-ikeja`, `airtel-opevi`, `g
 
 **Demo mode** (no Supabase keys): pick a network, use the prefilled demo address (`…@<network>.office`), and the demo code is filled in. No email is sent. Put `supervisor` or `admin` in the email to preview those roles.
 
+**Office demo desk (works in production too):** `/office/demo` lets anyone pick a network and a role (agent or supervisor) and opens `/office/demo/desk` on fictional cases stored in that browser. It never calls `/api/office/*`, needs no staff account, and ends when the tab closes or the user presses "Leave demo". The flag is `sessionStorage["sos.office.demo.active"]` (`src/lib/office/session.ts`). `/office/dashboard` stays the real desk: a demo tab that lands there is sent back to `/office/demo/desk`, and opening `/office/login` ends the demo. Linked from the home page ("For network offices") and the staff sign-in page.
+
 **Done when:**
 - A real staff member gets a code at their company address, signs in, and sees only their office's cases.
 - A Gmail address is refused at step 1.
@@ -284,3 +286,11 @@ Checks run after these changes: `node --experimental-strip-types scripts/selfche
 - `docs/AI_BEHAVIOUR.md`: prompts, schemas, fallbacks
 - `docs/DESIGN.md`: colours, tokens and UI rules
 - `docs/MASTER_PLAN.md`: the product plan
+
+## 13. Flat UI and mobile pass (2026-12-17)
+
+- **Flat colour, same palette:** removed every gradient, glass blur, glow shadow, floating orb, grid wash, 3D tilt and looping animation. `globals.css` keeps the old class names (`glass`, `glass-strong`, `glass-ink`, `surface-card`, `btn-primary`) but each is now one solid colour with a hairline border; shadows are one short value per role. `--ink` (#111a2e) is the solid dark block. `AmbientBackground` is deleted; `TiltCard` is a plain wrapper; `HeroVisual` is a static card. The office login aside lost its radial gradient and the office top bar its blur.
+- **Mobile:** single-row site headers (brand no longer wraps; the staff link is an icon below 640px), smaller hero heading and full-width hero buttons on phones, auth layout no longer overflows at 375px. Office desk: below 900px the sidebar is a compact header (brand + office, swipeable section tabs, account row); below 640px the case queue is stacked cards instead of a sideways-scrolling table; the login footnote is hidden on small screens.
+- **Fix:** the demo supervisor (`tunde.bakare@…`) was shown as an agent; `demoRoleFromEmail` now maps the demo team's addresses.
+- Checked in the browser at 375px (home, sign-in, dashboard, office demo start, demo desk queue and case) with no horizontal overflow; lint, `tsc` and `npm run build` pass. Not checked: dark mode screenshots of every page.
+

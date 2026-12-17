@@ -7,13 +7,13 @@ const variants: Record<Variant, string> = {
   primary: "btn-primary text-on-primary border border-transparent",
   secondary: "btn-secondary text-text border border-control-border",
   ghost: "bg-transparent text-text hover:bg-surface-2 border border-transparent",
-  danger: "bg-bg text-danger hover:bg-danger-soft border border-danger shadow-[0_1px_2px_rgb(14_22_38/0.06)]",
+  danger: "bg-bg text-danger hover:bg-danger-soft border border-danger",
 };
 
 export function buttonClasses(variant: Variant = "secondary", extra?: string) {
   return cn(
-    "inline-flex min-h-11 items-center justify-center gap-2 rounded-control px-4 text-sm font-medium",
-    "transition-[transform,background-color,color,box-shadow] duration-200 ease-out disabled:cursor-not-allowed disabled:opacity-50 disabled:transform-none",
+    "inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-control px-4 text-sm font-medium",
+    "transition-[background-color,color,border-color] duration-150 ease-out disabled:cursor-not-allowed disabled:opacity-50",
     variants[variant],
     extra,
   );
